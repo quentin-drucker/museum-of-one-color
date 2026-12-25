@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 const stage = $('museum'), root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const START = '#a8322a'; // Matisse's studio
-const DEFAULTS = { closeness: 0.5, line: 1.4, speed: 1, volume: 0.6 };
+const DEFAULTS = { closeness: 0.35, line: 1.4, speed: 1, volume: 0.6 };
 const store = { get() { try { return JSON.parse(localStorage.getItem('museum-of-one-color')) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem('museum-of-one-color', JSON.stringify(v)); } catch { /* private window */ } } };
 const settings = { ...DEFAULTS, ...store.get() };
 
@@ -99,7 +99,8 @@ function sync() {
   }
   for (const room of rooms.values()) WALLS.forEach(({ next }, i) => {
     const r = room.right + next[0], a = room.ahead + next[1], hex = hexFor(r, a), veil = room.veils[i];
-    veil.mesh.visible = !!hex && !rooms.has(key(r, a));
+    // A doorway about to close keeps its view until the paint gets there
+    veil.mesh.visible = !rooms.has(key(r, a)) && (!!hex || (!!flood && veil.mesh.visible));
     if (hex && !flood) { setPaint(veil.paint, hex, hex); settlePaint(veil.paint); }
   });
   stir();

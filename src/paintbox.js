@@ -3,6 +3,7 @@ import { randomFrom } from './room.js';
 
 // The paint field: a dab for every color. The fatter the dab, the more works the museum has in it.
 const TONES = [0.88, 0.76, 0.63, 0.48, 0.33];
+const EDGE = 7; // room for a swollen dab at the top and bottom
 export class Paintbox {
   constructor(canvas, { count, hover, start, drag, commit }) {
     Object.assign(this, { canvas, count, hover, start, drag, commit });
@@ -48,20 +49,20 @@ export class Paintbox {
   }
   recount() {
     this.dabs = [];
-    const random = randomFrom(11), size = Math.min(this.w / this.columns, this.h / TONES.length);
+    const random = randomFrom(11), size = Math.min(this.w / this.columns, (this.h - 2 * EDGE) / TONES.length);
     for (let c = 0; c < this.columns; c++) for (let r = 0; r < TONES.length; r++) {
       const hex = this.hexAt(c, r);
       this.dabs.push({
-        hex, x: (c + 0.5) * this.w / this.columns, y: (r + 0.5) * this.h / TONES.length, n: this.count(hex),
+        hex, x: (c + 0.5) * this.w / this.columns, y: EDGE + (r + 0.5) * (this.h - 2 * EDGE) / TONES.length, n: this.count(hex),
         shape: Array.from({ length: 9 }, () => 0.86 + random() * 0.26), tilt: random() * 6,
-        size: size * (0.2 + 0.34 * Math.min(1, Math.sqrt(this.count(hex) / 60))),
+        size: size * (0.2 + 0.34 * Math.min(1, Math.sqrt(this.count(hex) / 110))),
       });
     }
     this.draw();
   }
   aim([x, y]) {
     this.at = [Math.max(0, Math.min(this.w - 1, x)), Math.max(0, Math.min(this.h - 1, y))];
-    this.near = this.dabs[Math.floor(this.at[0] / this.w * this.columns) * TONES.length + Math.floor(this.at[1] / this.h * TONES.length)];
+    this.near = this.dabs[Math.floor(this.at[0] / this.w * this.columns) * TONES.length + Math.max(0, Math.min(TONES.length - 1, Math.floor((this.at[1] - EDGE) / (this.h - 2 * EDGE) * TONES.length)))];
     this.draw();
   }
   hex() { return this.near.hex; }
@@ -80,7 +81,9 @@ export class Paintbox {
     const g = this.canvas.getContext('2d'), current = this.closest();
     g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
-    for (const d of this.dabs) {
+    // The ringed dabs go last, on top of their neighbors
+    const rank = d => (d === current ? 2 : d === this.near ? 1 : 0);
+    for (const d of [...this.dabs].sort((p, q) => rank(p) - rank(q))) {
       const near = this.at ? Math.exp(-((d.x - this.at[0]) ** 2 + (d.y - this.at[1]) ** 2) / 420) : 0, r = d.size * (1 + near * 0.75);
       const blob = k => {
         g.beginPath();

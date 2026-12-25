@@ -82,7 +82,10 @@ def fetch(work):
     big, small = ART / "l" / f"{work['id']}.webp", ART / "t" / f"{work['id']}.webp"
     if big.exists() and small.exists():
         return True
-    url = f"https://www.artic.edu/iiif/2/{work['image_id']}/full/843,/0/default.jpg"
+    width = min(843, work["thumbnail"].get("width") or 843)  # the server refuses to enlarge a picture
+    if width < 450:
+        return False  # too small to step up to
+    url = f"https://www.artic.edu/iiif/2/{work['image_id']}/full/{width},/0/default.jpg"
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "art-harvest/1.0"})
         img = Image.open(io.BytesIO(urllib.request.urlopen(req, timeout=60).read())).convert("RGB")

@@ -30,7 +30,7 @@ Some of the furniture does things too.
 
 ## How it works
 
-1. **The collection.** `tools/harvest.py` lists every public-domain painting, print, drawing, textile and photograph at the Art Institute of Chicago, about 44,000 works. The museum's records include a tiny blurred preview of each one, so `tools/curate.py` can find the best works for 366 colors without downloading them all. It then downloads only the chosen ones, one at a time, and measures the colors each is made of.
+1. **The collection.** `tools/harvest.py` lists every public-domain painting, print, drawing, textile and photograph at the Art Institute of Chicago, about 44,000 works. The museum's records include a tiny blurred preview of each one, so `tools/curate.py` can find the best works for 366 colors without downloading them all. It then downloads only the chosen ones (635 made it in), one at a time, and measures the colors each is made of.
 2. **Matching.** Colors are compared in OKLab, where equal distances look equal. A work's score is how much of its surface is close to the paint, and it counts as a match at about a quarter. If a color is rare in art, the nearest works fill the walls and the label says so.
 3. **The look.** It comes from Matisse's *The Red Studio* (1911): flat pigment, furniture drawn in bare lines, and pictures as the only things in full color. The brushwork, the ragged edge of the paint and the dry gaps in the lines are all shaders. There are no texture or model files.
 4. **Sound** is made in the browser from sine waves and filtered noise. Each hue has its own chord.
