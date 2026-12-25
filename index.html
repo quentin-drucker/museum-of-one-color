@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Museum of One Color</title>
+<meta name="description" content="Pick a color and walk a gallery hung only with public-domain art that matches it.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#a8322a">
+<meta property="og:title" content="Museum of One Color">
+<meta property="og:description" content="Pick a color and walk a gallery hung only with public-domain art that matches it.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://quentin-drucker.github.io/museum-of-one-color/">
+<meta property="og:image" content="https://quentin-drucker.github.io/museum-of-one-color/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M1 2 31 1 30 31 2 30z' fill='%23a8322a'/%3E%3Cpath d='M8 9 24 8 23 23 9 24z' fill='%232f6f8f' stroke='%23f3ecc4' stroke-width='2'/%3E%3C/svg%3E">
+</head>
+<body>
+<canvas id="museum" tabindex="0" aria-label="The gallery. Arrow keys or W A S D walk and turn, E looks at the nearest picture, Escape steps back."></canvas>
+<header>
+  <h1 class="patch">Museum of One Color</h1>
+  <p id="hint" class="patch" role="status"></p>
+</header>
+<nav id="tools" class="patch" aria-label="Museum">
+  <button id="night" aria-pressed="false">After hours</button>
+  <button id="settings" aria-expanded="false" aria-controls="panel">Settings</button>
+  <button id="reset">Start over</button>
+</nav>
+<form id="panel" class="patch" aria-label="Settings" hidden>
+  <label>How closely art must match <span class="ends"><i>Loosely</i><i>Strictly</i></span><input id="closeness" type="range" min="0" max="1" step="0.05"></label>
+  <label>Line weight <span class="ends"><i>Fine</i><i>Bold</i></span><input id="line" type="range" min="0.4" max="2.6" step="0.1"></label>
+  <label>Walking speed <span class="ends"><i>Stroll</i><i>Hurry</i></span><input id="speed" type="range" min="0.5" max="2.5" step="0.1"></label>
+  <label>Sound <span class="ends"><i>Off</i><i>Loud</i></span><input id="volume" type="range" min="0" max="1" step="0.05"></label>
+  <label class="row">Mix an exact color <input id="exact" type="color"></label>
+</form>
+<section id="card" class="patch" aria-live="polite" hidden>
+  <h2></h2>
+  <p id="by"></p><p id="medium"></p>
+  <p id="ask">Its colors. Pick one, or any spot on the picture, to repaint the museum.</p>
+  <div id="palette"></div>
+  <p class="foot"><a target="_blank" rel="noopener">See it at the museum in Chicago</a><button id="back">Step back</button></p>
+</section>
+<footer id="shelf" class="patch">
+  <div id="now"><strong id="name"></strong><span id="count"></span></div>
+  <canvas id="paints" tabindex="0" role="slider" aria-label="Paint color" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"></canvas>
+  <div id="acts"><button id="rehang">Hang other works</button><button id="surprise">Surprise me</button></div>
+</footer>
+<div id="brush" class="patch" hidden><b></b><span></span></div>
+<svg width="0" height="0" aria-hidden="true"><filter id="rough" x="-5%" y="-10%" width="110%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.05" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="13"/></filter></svg>
+<noscript>This museum needs JavaScript.</noscript>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

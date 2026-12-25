@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { hexToLch, lchToHex, roomColor, inkFor, patchFor, contrast, colorName } from '../src/color.js';
+import { prepare, rank, choose, countMatches, ENOUGH } from '../src/match.js';
+import { keepInside, roomAt, hang, SLOTS, WALLS, HALF, DOOR, PITCH, BODY } from '../src/plan.js';
+
+const url = new URL('../public/art/works.json', import.meta.url);
+const works = prepare(JSON.parse(readFileSync(url)));
+const sweep = [];
+for (let h = 0; h < 360; h += 15) for (const L of [0.2, 0.35, 0.5, 0.65, 0.8, 0.92]) for (const C of [0, 0.06, 0.15]) sweep.push(lchToHex({ L, C, h }));
+
+test('colors survive the round trip', () => {
+  for (const hex of ['#000000', '#ffffff', '#b3261e', '#2f6f8f', '#808080']) assert.equal(lchToHex(hexToLch(hex)), hex);
+});
+test('every color has a name, and interface text stays readable on it', () => {
+  for (const hex of sweep) {
+    assert.ok(colorName(hex));
+    assert.ok(contrast(inkFor(hex), patchFor(hex)) >= 4.5, `${hex} ${contrast(inkFor(hex), patchFor(hex))}`);
+  }
+});
+test('twelve rooms sideways come back to the first color, and light and dark both end', () => {
+  assert.equal(roomColor('#a33b2a', 0, 0), '#a33b2a');
+  const a = hexToLch(roomColor('#a33b2a', 12, 0)), b = hexToLch('#a33b2a');
+  assert.ok(Math.abs(a.L - b.L) < 0.01 && Math.abs(a.h - b.h) < 2);
+  assert.equal(roomColor('#a33b2a', 0, 9), null);
+  assert.equal(roomColor('#a33b2a', 0, -9), null);
+});
+test('every work has its pictures and details', () => {
+  assert.ok(works.length > 400);
+  assert.equal(new Set(works.map(w => w.id)).size, works.length);
+  for (const w of works) {
+    assert.ok(w.title && w.artist && w.ratio > 0 && w.colors.length, w.id);
+    for (const size of ['l', 't']) assert.ok(existsSync(new URL(`../public/art/${size}/${w.id}.webp`, import.meta.url)), w.id);
+  }
+});
+test('a room is always filled, without repeats, best matches first', () => {
+  for (const hex of sweep) for (const closeness of [0, 1]) {
+    const ranked = rank(works, hex, closeness), picks = choose(ranked, SLOTS.length);
+    assert.equal(new Set(picks.map(w => w.id)).size, SLOTS.length);
+    assert.equal(picks[0], ranked[0].work);
+    assert.equal(ranked.filter(r => r.score >= ENOUGH).length, countMatches(works, hex, closeness));
+  }
+  const ranked = rank(works, '#2f6f8f', 0.5);
+  assert.notDeepEqual(choose(ranked, 12, 0), choose(ranked, 12, 1));
+  assert.ok(!choose(ranked, 12, 0, new Set([ranked[0].work.id])).includes(ranked[0].work));
+});
+test('pictures stay in their space, clear of doorways, corners and each other', () => {
+  for (let turn = 0; turn < 40; turn++) {
+    const hung = hang(choose(rank(works, sweep[turn * 7], 0.5), SLOTS.length, turn));
+    assert.equal(hung.filter(Boolean).length, SLOTS.length);
+    SLOTS.forEach((slot, i) => {
+      const { w, h, y } = hung[i];
+      assert.ok(w <= slot.wide + 1e-6 && h <= slot.tall + 1e-6 && y - h / 2 > 0.3);
+      assert.ok(Math.abs(slot.at) - w / 2 > DOOR + 0.3 && Math.abs(slot.at) + w / 2 < HALF - 0.6);
+    });
+  }
+});
+test('nobody walks through a wall, however they wander', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const open = (r, a) => Math.abs(a) <= 2;
+  let x = 0, z = 0, dir = 0;
+  const seen = new Set();
+  for (let i = 0; i < 200000; i++) {
+    if (i % 90 === 0) dir = random() * Math.PI * 2;
+    const [nx, nz] = keepInside(x + Math.cos(dir) * 0.09, z + Math.sin(dir) * 0.09, open);
+    assert.ok(Math.hypot(nx - x, nz - z) < 0.5, 'no jumps');
+    [x, z] = [nx, nz];
+    const [r, a] = roomAt(x, z), u = Math.abs(x - r * PITCH), v = Math.abs(z + a * PITCH), wall = HALF - BODY + 1e-6;
+    seen.add(r + ',' + a);
+    assert.ok(open(r, a) && !(u > wall && v > wall));
+    if (u > wall) assert.ok(v <= DOOR - BODY + 1e-6);
+    if (v > wall) assert.ok(u <= DOOR - BODY + 1e-6);
+  }
+  assert.ok(seen.size > 3, 'doorways can be used');
+  assert.equal(WALLS.length, 4);
+});
