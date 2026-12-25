@@ -1,10 +1,12 @@
 # Museum of One Color
 
+https://github.com/user-attachments/assets/9e11a091-213e-43ee-a8e2-05c8581a0b22
+
 [![A red gallery is repainted in teal by a sweep of wet paint, and the pictures on its walls change to match](docs/repaint.webp)](https://quentin-drucker.github.io/museum-of-one-color/)
 
 Pick a color and walk a gallery hung only with public-domain art that matches it. The whole museum is painted in that one color, and only the pictures are not.
 
-**[Walk in](https://quentin-drucker.github.io/museum-of-one-color/)**
+**[Walk in](https://quentin-drucker.github.io/museum-of-one-color/)** · [Watch the trailer in full quality](https://quentin-drucker.github.io/museum-of-one-color/trailer.mp4)
 
 ## What you can do
 
