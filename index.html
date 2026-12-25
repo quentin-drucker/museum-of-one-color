@@ -32,12 +32,14 @@
   <label>Sound <span class="ends"><i>Off</i><i>Loud</i></span><input id="volume" type="range" min="0" max="1" step="0.05"></label>
   <label class="row">Mix an exact color <input id="exact" type="color"></label>
 </form>
-<section id="card" class="patch" aria-live="polite" hidden>
-  <h2></h2>
-  <p id="by"></p><p id="medium"></p>
-  <p id="ask">Its colors. Pick one, or any spot on the picture, to repaint the museum.</p>
-  <div id="palette"></div>
-  <p class="foot"><a target="_blank" rel="noopener">See it at the museum in Chicago</a><button id="back">Step back</button></p>
+<section id="card" class="patch" aria-label="About this picture" hidden>
+  <div id="who"><h2 aria-live="polite"></h2><p id="by"></p><p id="life"></p></div>
+  <div id="story" tabindex="0" role="region" aria-label="Details">
+    <dl id="facts"></dl>
+    <h3></h3><div id="about"></div><p id="source"></p>
+  </div>
+  <div id="mix"><p id="ask">Repaint the museum in one of its colors, or click any spot on the picture.</p><div id="palette"></div></div>
+  <p class="foot"><button id="back">Step back</button><a target="_blank" rel="noopener">See it at the museum in Chicago</a></p>
 </section>
 <footer id="shelf" class="patch">
   <div id="now"><strong id="name"></strong><span id="count"></span></div>

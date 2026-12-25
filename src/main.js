@@ -250,30 +250,55 @@ $('reset').onclick = () => {
 // --- Looking at a picture -----------------------------------------------------------------------------------------
 
 let viewing = null, target = null, path = [], dip = null, pixels = null;
-function lookAt(picture) {
-  halt();
-  viewing = picture;
-  const { out } = WALLS[picture.slot.wall], { w, h, y, work } = picture.hung, at = picture.holder.getWorldPosition(new THREE.Vector3());
-  const narrow = innerWidth <= 860 && innerHeight > innerWidth, side = narrow ? 0 : 360 / innerWidth, below = narrow ? 0.47 : 0;
-  const tan = Math.tan(camera.fov * Math.PI / 360);
-  const far = Math.min(HALF * 1.6, Math.max(1.1, h * 1.24 / (2 * tan * (1 - below)), w * 1.2 / (2 * tan * camera.aspect * (1 - side))));
-  // Stand square to the picture; the lens shifts so that it sits clear of its label
-  target = { x: at.x - out[0] * far, z: at.z - out[1] * far, y, yaw: Math.atan2(-out[0], -out[1]), pitch: 0, right: side, up: below };
-  path = route(eye.x, eye.z, target.x, target.z);
-  document.body.classList.add('looking');
-  panel(false); say('');
-  const card = $('card');
+const TOLD = { work: 'About this work', artist: 'About the artist', wiki: 'About the artist', made: 'How it was made' };
+function tag(text, content) { const e = document.createElement(text); e.textContent = content; return e; }
+function fillCard(work, at, picture) {
+  const card = $('card'), page = `https://www.artic.edu/artworks/${work.id}`;
   card.querySelector('h2').textContent = work.title;
-  $('by').textContent = [work.artist, work.date].filter(Boolean).join(', ');
-  $('medium').textContent = work.medium;
-  card.querySelector('a').href = `https://www.artic.edu/artworks/${work.id}`;
+  $('by').textContent = work.by; $('by').className = work.by.length > 70 ? 'many' : ''; $('life').textContent = work.life;
+  $('facts').replaceChildren(...[['Date', work.date], ['Place', work.place], ['Made of', work.medium], ['Size', work.size]]
+    .filter(([, value]) => value).flatMap(([name, value]) => [tag('dt', name), tag('dd', value)]));
+  card.querySelector('h3').textContent = TOLD[work.source] || '';
+  $('about').replaceChildren(...(work.about || '').split('\n').filter(Boolean).map(p => tag('p', p)));
+  const link = (text, href) => Object.assign(tag('a', text), { href, target: '_blank', rel: 'noopener' }), from = $('source');
+  if (work.source === 'wiki') from.replaceChildren('Excerpt from ', link('Wikipedia', work.link), ', ', link('CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'));
+  else if (work.source === 'work' || work.source === 'artist') from.replaceChildren('Excerpt from the Art Institute of Chicago, ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'));
+  else from.replaceChildren();
+  card.querySelector('.foot a').href = page;
   $('palette').replaceChildren(...work.colors.slice(0, 6).map(([hex]) => {
     const b = document.createElement('button');
     b.style.background = '#' + hex; b.setAttribute('aria-label', 'Repaint in ' + colorName('#' + hex)); b.title = colorName('#' + hex);
     b.onclick = () => repaint('#' + hex, at, picture);
     return b;
   }));
+  $('story').scrollTop = 0;
+}
+const GAP = 46; // between the frame and its label, in pixels: the drawn cord spans it
+function lookAt(picture) {
+  halt();
+  const { out } = WALLS[picture.slot.wall], { w, h, y, work } = picture.hung, at = picture.holder.getWorldPosition(new THREE.Vector3()), card = $('card');
+  const narrow = innerWidth <= 860 && innerHeight > innerWidth;
+  if (viewing !== picture) { fillCard(work, at, picture); card.classList.remove('hung'); }
+  viewing = picture;
   card.hidden = false;
+  document.body.classList.add('looking');
+  // The picture and its label are framed as one group, and the lens shifts to put each in its place
+  const tan = Math.tan(camera.fov * Math.PI / 360), below = narrow ? 0.5 : 0, room = narrow ? innerWidth : innerWidth - card.offsetWidth - GAP - 40;
+  const far = Math.min(HALF * 1.6, Math.max(1.1, h * 1.24 / (2 * tan * (1 - below)), w * (narrow ? 1.2 : 1.06) / (2 * tan * camera.aspect * room / innerWidth)));
+  const px = innerHeight / (2 * tan * far), wide = w * px, tall = h * px;
+  let side = 0;
+  if (narrow) card.style.left = card.style.top = '';
+  else {
+    const left = (innerWidth - wide - GAP - card.offsetWidth) / 2, top = Math.min(innerHeight - card.offsetHeight - 16, (innerHeight - Math.max(tall, card.offsetHeight)) / 2);
+    side = 1 - (2 * left + wide) / innerWidth;
+    card.style.left = left + wide + GAP + 'px'; card.style.top = Math.max(8, top) + 'px';
+    // The cord is tied inside the frame's height, however small the picture
+    card.style.setProperty('--tie', Math.max(26, (innerHeight - tall) / 2 + Math.min(40, tall / 2) - Math.max(8, top)) + 'px');
+  }
+  // Stand square to the picture
+  target = { x: at.x - out[0] * far, z: at.z - out[1] * far, y, yaw: Math.atan2(-out[0], -out[1]), pitch: 0, right: side, up: below };
+  path = route(eye.x, eye.z, target.x, target.z);
+  panel(false); say('');
   pixels = null;
   stir();
 }
@@ -403,7 +428,7 @@ const WALK = { KeyW: 1, KeyS: 1, KeyA: 1, KeyD: 1, ArrowUp: 1, ArrowDown: 1, Arr
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'Escape') { if (!$('panel').hidden) panel(false); else leave(); return; }
-  if (e.target.matches('input')) return;
+  if (e.target.matches('input') || (e.target.id === 'story' && /^(Arrow(Up|Down)|Page|Home|End)/.test(e.key))) return;
   if (viewing && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { neighbor(e.code === 'ArrowLeft' ? -1 : 1); e.preventDefault(); return; }
   if (WALK[e.code]) { sound.wake(); held.add(e.code); leave(); path = []; target = null; e.preventDefault(); stir(); }
   else if (e.code === 'KeyE') nearest();
@@ -524,6 +549,8 @@ function frame(now) {
   for (const room of rooms.values()) for (const p of room.pictures) if (p.update(dt, calm.matches)) busy = true;
   const dark = night ? 1 : 0;
   if (shared.uNight.value !== dark) { busy = true; const s = calm.matches ? 1 : dt * 1.6; shared.uNight.value = dark ? Math.min(1, shared.uNight.value + s) : Math.max(0, shared.uNight.value - s); }
+  // The label goes up once the visitor stands before the picture
+  if (viewing && !path.length && Math.abs(lens.right - target.right) + Math.abs(lens.up - target.up) < 0.03) $('card').classList.add('hung');
   if (busy) stir();
   if (dirty > 0) { // an empty gallery costs nothing: draw only when something changed
     dirty--;

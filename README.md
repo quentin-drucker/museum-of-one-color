@@ -12,6 +12,7 @@ Pick a color and walk a gallery hung only with public-domain art that matches it
 
 - **Pick a paint.** Each dab in the paint field is a color, and its size shows how many works match it. Press one and wet paint sweeps through the rooms. The pictures it reaches are painted over, and matching ones are uncovered in their place.
 - **Take a color from a picture.** Step up to a picture and click any spot on it, or one of its main colors. The museum is repainted in that color, and the picture stays where it is.
+- **Read the label.** It hangs beside the picture you stepped up to: who made it, when, where, from what and how large, with a short text about the work, the artist or how such a piece is made.
 - **Walk through the color map.** Every doorway leads to a neighboring color, named over the door. In the direction you start out facing, rooms get lighter; behind you they get darker; sideways the hue turns, and twelve rooms bring you back to where you began.
 - **Hang other works** in the room, or let **Surprise me** pick the paint.
 - **After hours** turns the lights off and makes your pointer a flashlight.
@@ -47,8 +48,8 @@ npm run dev
 npm test
 ```
 
-To rebuild the collection (Python with Pillow and NumPy, about half an hour): `python tools/harvest.py`, then `python tools/curate.py --pick`, then `python tools/curate.py`.
+To rebuild the collection (Python with Pillow and NumPy, about half an hour): `python tools/harvest.py`, then `python tools/curate.py --pick`, then `python tools/curate.py`, then `python tools/details.py` for the labels.
 
 ## Credits
 
-All pictures and their details come from the [Art Institute of Chicago](https://www.artic.edu/open-access/open-access-images), which offers them as public domain (CC0). Each label links to the work's page there. This is not an official museum project. Fonts: Shantell Sans and Bricolage Grotesque (SIL Open Font License).
+All pictures and their details come from the [Art Institute of Chicago](https://www.artic.edu/open-access/open-access-images), which offers them as public domain (CC0). Each label links to the work's page there. Texts about a work are excerpts from the museum ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Where it has none, the artist is introduced with an excerpt from Wikipedia ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), linked on the label. This is not an official museum project. Fonts: Shantell Sans and Bricolage Grotesque (SIL Open Font License).

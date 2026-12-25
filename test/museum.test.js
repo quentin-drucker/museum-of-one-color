@@ -35,6 +35,15 @@ test('every work has its pictures and details', () => {
     for (const size of ['l', 't']) assert.ok(existsSync(new URL(`../public/art/${size}/${w.id}.webp`, import.meta.url)), w.id);
   }
 });
+test('every label says who made the work, and credits its text', () => {
+  for (const w of works) {
+    assert.ok(w.by && w.years.length === 2, w.id);
+    assert.equal(!!w.about, !!w.source, w.id);
+    assert.ok(!/<[a-z]|&[a-z]+;|\[\p{L}/iu.test(w.about || ''), `${w.id} has markup`);
+    if (w.source === 'wiki') assert.match(w.link, /^https:\/\/en\.wikipedia\.org\/wiki\//);
+  }
+  assert.ok(works.filter(w => w.about).length > 600);
+});
 test('a room is always filled, without repeats, best matches first', () => {
   for (const hex of sweep) for (const closeness of [0, 1]) {
     const ranked = rank(works, hex, closeness), picks = choose(ranked, SLOTS.length);
