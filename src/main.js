@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import '@fontsource-variable/shantell-sans';
 import '@fontsource-variable/bricolage-grotesque';
 import './style.css';
-import { hexToLch, rgbToHex, roomColor, inkFor, patchFor, colorName } from './color.js';
+import { hexToLch, rgbToHex, roomColor, inkFor, patchFor, wetShade, colorName } from './color.js';
 import { prepare, rank, choose, countMatches } from './match.js';
 import { HALF, PITCH, SLOTS, WALLS, roomAt, roomCenter, keepInside, route, hang } from './plan.js';
 import { shared, setPaint, settlePaint } from './paint.js';
@@ -173,13 +173,26 @@ function dress() {
   const hex = hereHex(), ink = inkFor(hex);
   root.style.setProperty('--wall', hex); root.style.setProperty('--ink', ink); root.style.setProperty('--patch', patchFor(hex));
   document.querySelector('meta[name=theme-color]').content = hex;
-  label(hex); $('exact').value = hex;
+  label(hex); $('exact').value = hex; loadBrush();
   box?.show(hex, ink);
+}
+// The cursor is a drawn brush, loaded with the paint of the room you stand in, or the color it is over.
+// It is a native cursor image, so it never lags behind the hand.
+let loaded = '';
+function loadBrush(tip = wetShade(hereHex())) {
+  const wall = hereHex(), ink = inkFor(wall);
+  if (loaded === tip + wall) return;
+  loaded = tip + wall;
+  const bristles = 'M2 2C8 1.5 17 4 18.5 10.5L10.5 18.5C4 17 1.5 8 2 2Z', ferrule = 'M18.5 10.5L21.5 14.5 14.5 21.5 10.5 18.5Z', handle = 'M21.5 14.5L29.5 25.5Q31 30.5 25.5 29.5L14.5 21.5Z';
+  const draw = splash => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="${bristles}${ferrule}${handle}${splash}" stroke="${wall}" stroke-width="4.5"/><path d="${handle}" fill="${ink}" stroke="${ink}"/><path d="${ferrule}" fill="${wall}" stroke="${ink}" stroke-width="1.6"/><path d="${bristles}" fill="${tip}" stroke="${ink}" stroke-width="1.6"/><path d="${splash}" stroke="${ink}" stroke-width="2"/></svg>`;
+  const cursor = (splash, plain) => `url("data:image/svg+xml,${encodeURIComponent(draw(splash))}") 2 2, ${plain}`;
+  root.style.setProperty('--brush', cursor('', 'default'));
+  root.style.setProperty('--brush-on', cursor('M22 4.5L26 3M23.5 9L28 9.5M4.5 22L3 26M9 23.5L9.5 28', 'pointer')); // little splashes: this can be clicked
 }
 let box = null;
 box = new Paintbox($('paints'), {
   count: hex => countMatches(works, hex, settings.closeness),
-  hover: hex => { label(hex || hereHex()); if (hex && matchMedia('(hover: hover)').matches) sound.dab(hexToLch(hex)); },
+  hover: hex => { label(hex || hereHex()); loadBrush(hex || undefined); if (hex && matchMedia('(hover: hover)').matches) sound.dab(hexToLch(hex)); },
   start: hex => startFlood(hex, inFront()),
   drag: recolor,
   commit: hex => { if (hex !== base) recolor(hex); rehang(); },
@@ -221,7 +234,7 @@ const forget = () => { undo = null; $('reset').textContent = 'Start over'; };
 $('reset').onclick = () => {
   clearTimeout(undoTimer);
   const go = s => {
-    leave(); path = []; night = s.night; $('night').setAttribute('aria-pressed', night);
+    leave(); halt(); path = []; night = s.night; $('night').setAttribute('aria-pressed', night);
     Object.assign(settings, s.settings); store.set(settings); showKnobs();
     shared.uLine.value = settings.line; sound.setVolume(settings.volume);
     Object.assign(eye, s.eye); arrive(); box.recount();
@@ -238,6 +251,7 @@ $('reset').onclick = () => {
 
 let viewing = null, target = null, path = [], dip = null, pixels = null;
 function lookAt(picture) {
+  halt();
   viewing = picture;
   const { out } = WALLS[picture.slot.wall], { w, h, y, work } = picture.hung, at = picture.holder.getWorldPosition(new THREE.Vector3());
   const narrow = innerWidth <= 860 && innerHeight > innerWidth, side = narrow ? 0 : 360 / innerWidth, below = narrow ? 0.47 : 0;
@@ -319,12 +333,17 @@ function cast(x, y) {
 const castAt = e => cast(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
 const torch = (x, y) => { const s = renderer.getPixelRatio(); shared.uTorch.value.set(x * s, (innerHeight - y) * s); if (night) stir(); };
 
+// Dragging steers the gaze: a mouse turns the view the way it moves, a finger pulls the scene along.
+// The turn is spread over the next few frames, and a flick glides on after release.
+const turning = { yaw: 0, pitch: 0, glide: false };
+const halt = () => { turning.yaw = turning.pitch = 0; turning.glide = false; };
 let press = null, hover = null;
 stage.addEventListener('pointerdown', e => {
   if (e.button || press) return;
   sound.wake(); torch(e.clientX, e.clientY);
   stage.setPointerCapture(e.pointerId);
-  press = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false };
+  halt();
+  press = { id: e.pointerId, at: e.timeStamp, vx: 0, vy: 0, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false };
 });
 stage.addEventListener('pointermove', e => {
   torch(e.clientX, e.clientY);
@@ -332,19 +351,26 @@ stage.addEventListener('pointermove', e => {
   if (e.pointerId !== press.id) return;
   if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 7) return;
   if (!press.moved) { press.moved = true; leave(); path = []; target = null; }
-  const turn = 2 * Math.tan(camera.fov * Math.PI / 360) / innerHeight; // the wall stays under the cursor
-  eye.yaw += (e.clientX - press.lastX) * turn;
-  eye.pitch = Math.max(-0.9, Math.min(0.9, eye.pitch + (e.clientY - press.lastY) * turn));
-  press.lastX = e.clientX; press.lastY = e.clientY;
+  const mouse = e.pointerType === 'mouse', turn = 2 * Math.tan(camera.fov * Math.PI / 360) / innerHeight * (mouse ? -1.5 : 1);
+  const dx = (e.clientX - press.lastX) * turn, dy = (e.clientY - press.lastY) * turn, dt = Math.max(1, e.timeStamp - press.at) / 1000;
+  turning.yaw += dx; turning.pitch += dy;
+  press.vx += (dx / dt - press.vx) * 0.4; press.vy += (dy / dt - press.vy) * 0.4;
+  press.lastX = e.clientX; press.lastY = e.clientY; press.at = e.timeStamp;
   stir();
 });
 stage.addEventListener('pointerup', e => {
   if (e.pointerId !== press?.id) return;
-  const { moved } = press; press = null;
-  if (!moved) click(castAt(e));
+  const { moved, vx, vy, at } = press; press = null;
+  if (!moved) { click(castAt(e)); return; }
+  hover = e.pointerType === 'mouse' ? e : null;
+  if (!calm.matches && e.timeStamp - at < 60) {
+    const cap = v => Math.max(-0.5, Math.min(0.5, v * 0.14));
+    turning.yaw += cap(vx); turning.pitch += cap(vy); turning.glide = true;
+  }
+  stir();
 });
 stage.addEventListener('pointercancel', () => { press = null; });
-stage.addEventListener('pointerleave', () => { hover = null; $('brush').hidden = true; });
+stage.addEventListener('pointerleave', () => { hover = null; dip = null; loadBrush(); $('brush').hidden = true; });
 
 function click({ hit, picture, name }) {
   if (!hit) return;
@@ -420,6 +446,11 @@ function move(dt) {
     const n = pace * dt / Math.max(1, Math.hypot(ahead, side)), s = Math.sin(eye.yaw), c = Math.cos(eye.yaw);
     dx = (-s * ahead + c * side) * n; dz = (-c * ahead - s * side) * n;
   }
+  if (Math.abs(turning.yaw) + Math.abs(turning.pitch) > 0.0003) {
+    const n = calm.matches ? 1 : 1 - Math.exp(-dt * (turning.glide ? 7 : 24));
+    eye.yaw += turning.yaw * n; eye.pitch = Math.max(-0.9, Math.min(0.9, eye.pitch + turning.pitch * n));
+    turning.yaw *= 1 - n; turning.pitch *= 1 - n; busy = true;
+  }
   if (Math.abs(push) > 0.01) {
     const n = push * (1 - Math.exp(-dt * 7)); push -= n; busy = true;
     dx -= Math.sin(eye.yaw) * n; dz -= Math.cos(eye.yaw) * n;
@@ -465,13 +496,14 @@ function pointAt() {
   if (!e || press) return;
   const { hit, picture, name } = castAt(e);
   const on = viewing && picture === viewing && viewing.bare === 1;
-  stage.className = on ? 'sample' : picture || (name && !viewing) ? 'point' : '';
+  if (!on) loadBrush();
+  stage.className = on ? 'point' : picture || (name && !viewing) ? 'point' : '';
   $('brush').hidden = !on;
-  if (!on) return;
+  if (!on) { dip = null; return; }
   const hex = sample(hit.uv);
   $('brush').style.transform = `translate(${Math.min(e.clientX, innerWidth - 230)}px, ${Math.min(e.clientY, innerHeight - 80)}px)`;
   if (hex !== dip) {
-    dip = hex; $('brush').style.setProperty('--dip', hex);
+    dip = hex; loadBrush(hex); $('brush').style.setProperty('--dip', hex);
     $('brush').querySelector('b').textContent = colorName(hex); $('brush').querySelector('span').textContent = matches(hex);
   }
 }

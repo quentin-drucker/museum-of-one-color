@@ -72,6 +72,11 @@ export function patchFor(hex) {
   for (let L = lch.L + 2 * step; contrast(shade, ink) < 5.5 && L > 0 && L < 1; L += step) shade = lchToHex({ ...lch, L });
   return shade;
 }
+// The same paint fresh on a brush: brighter than a dark or middling wall, deeper than a pale one.
+export function wetShade(hex) {
+  const { L, C, h } = hexToLch(hex);
+  return lchToHex({ L: L < 0.72 ? L + 0.2 : L - 0.24, C: C < 0.03 ? C : Math.max(C, 0.14), h });
+}
 
 const NAMES = [
   [15, 'Wine', 'Raspberry', 'Rose'], [35, 'Oxblood', 'Brick', 'Salmon'], [60, 'Umber', 'Terracotta', 'Apricot'],

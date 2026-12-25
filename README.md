@@ -16,13 +16,13 @@ Pick a color and walk a gallery hung only with public-domain art that matches it
 - **Settings** has how closely the art must match, line weight, walking speed, sound, and a mixer for one exact color. **Start over** resets everything and can be undone.
 - **Share a room.** The address holds the color, so a link opens the same paint.
 
-Some of the furniture does things too.
+Your cursor is a brush loaded with the paint of the room you are in, or with whatever color it is over. Some of the furniture does things too.
 
 | Control | Action |
 |---|---|
 | Click a picture | Step up to it |
 | Click the floor, or W A S D and the arrow keys | Walk and turn |
-| Drag | Look around |
+| Drag | Look around (flick to glide) |
 | Scroll | Walk forward or back |
 | E | Look at the nearest picture |
 | Left and right arrows at a picture | Next picture |

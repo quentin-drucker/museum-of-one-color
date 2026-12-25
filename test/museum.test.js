@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { hexToLch, lchToHex, roomColor, inkFor, patchFor, contrast, colorName } from '../src/color.js';
+import { hexToLch, lchToHex, roomColor, inkFor, patchFor, wetShade, contrast, colorName } from '../src/color.js';
 import { prepare, rank, choose, countMatches, ENOUGH } from '../src/match.js';
 import { keepInside, roomAt, hang, SLOTS, WALLS, HALF, DOOR, PITCH, BODY } from '../src/plan.js';
 
@@ -17,6 +17,7 @@ test('every color has a name, and interface text stays readable on it', () => {
   for (const hex of sweep) {
     assert.ok(colorName(hex));
     assert.ok(contrast(inkFor(hex), patchFor(hex)) >= 4.5, `${hex} ${contrast(inkFor(hex), patchFor(hex))}`);
+    assert.ok(Math.abs(hexToLch(wetShade(hex)).L - hexToLch(hex).L) > 0.12, `the cursor's paint shows against ${hex}`);
   }
 });
 test('twelve rooms sideways come back to the first color, and light and dark both end', () => {
