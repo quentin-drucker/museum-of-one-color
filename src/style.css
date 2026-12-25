@@ -1,4 +1,4 @@
-:root { --wall: #a8322a; --patch: #98291f; --ink: #f3ecc4; font: 500 16px/1.4 'Bricolage Grotesque Variable', sans-serif; color: var(--ink); }
+:root { --wall: #a8322a; --patch: #98291f; --ink: #f3ecc4; --paper: var(--ink); --print: var(--patch); font: 500 16px/1.4 'Bricolage Grotesque Variable', sans-serif; color: var(--ink); }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: var(--wall); }
 html { cursor: var(--brush, auto); }
@@ -43,16 +43,29 @@ input[type=color]::-webkit-color-swatch { border: 0; }
 #count { font-size: 15px; margin-top: 5px; }
 #paints { width: 100%; height: 126px; touch-action: none; }
 #acts { display: grid; justify-items: start; }
+.looking header, .looking #tools { visibility: hidden; }
 .looking #shelf { transform: translate(-50%, 140%); opacity: 0; visibility: hidden; }
 
-#card { position: fixed; right: 24px; top: 50%; transform: translateY(-50%); width: 320px; max-height: calc(100vh - 190px); padding: 24px 24px 12px; display: grid; gap: 8px; }
-#card h2 { font-size: 25px; font-weight: 700; line-height: 1.15; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-#medium { font-size: 15px; }
-#ask { margin-top: 10px; }
+/* The label: a printed card in the drawing's ink, tied by a cord to the frame it belongs to */
+#card { --ink: var(--print); --patch: var(--paper); color: var(--ink); position: fixed; width: clamp(340px, 31vw, 470px); max-height: calc(100vh - 32px); padding: 28px 30px 12px; display: flex; flex-direction: column; gap: 16px; opacity: 0; transform: translateX(-14px); transition: opacity .35s, transform .35s; }
+#card.hung { opacity: 1; transform: none; }
+#card::after { content: ''; position: absolute; right: calc(100% - 6px); top: var(--tie, 40px); width: 50px; height: 5px; background: var(--paper); border-radius: 60% 20% 50% 30%; transform: rotate(-3deg); }
+#card h2 { font-size: 32px; font-weight: 700; line-height: 1.12; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+#by { font-size: 20px; font-weight: 700; line-height: 1.25; margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+#by.many { font-size: 16px; -webkit-line-clamp: 7; }
+#life:empty, #source:empty, #card h3:empty { display: none; }
+#story { flex: 0 1 auto; min-height: 60px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ink) transparent; padding: 0 8px 22px 0; margin-bottom: -10px; mask-image: linear-gradient(#000 calc(100% - 30px), transparent); }
+#facts { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; }
+#facts dt { font-weight: 700; }
+#facts dd { margin: 0; }
+#card h3 { font: 700 20px/1.2 'Shantell Sans Variable', cursive; margin: 18px 0 6px; }
+#about { font-size: 17px; line-height: 1.5; display: grid; gap: 10px; }
+#source { font-size: 14px; margin-top: 8px; }
+#ask { font-size: 15px; margin-bottom: 8px; }
 #palette { display: flex; gap: 6px; }
-#palette button { flex: 1; min-width: 0; height: 48px; padding: 0; border: 2px solid var(--ink); border-radius: 52% 48% 45% 55% / 48% 56% 44% 52%; transition: transform .15s; }
+#palette button { flex: 1; min-width: 0; height: 46px; padding: 0; border: 2px solid var(--ink); border-radius: 52% 48% 45% 55% / 48% 56% 44% 52%; transition: transform .15s; }
 #palette button:hover { transform: scale(1.12) rotate(-4deg); }
-.foot { display: grid; justify-items: start; margin-top: 8px; font-size: 15px; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: 14px; font-size: 15px; }
 .foot button { padding-left: 0; white-space: nowrap; }
 
 #brush { position: fixed; left: 0; top: 0; pointer-events: none; padding: 7px 16px 7px 58px; margin: 26px 0 0 26px; line-height: 1.2; }
@@ -60,6 +73,7 @@ input[type=color]::-webkit-color-swatch { border: 0; }
 #brush b { display: block; }
 #brush span { font-size: 14px; }
 
+@media (max-height: 740px) { #card { padding: 20px 26px 6px; gap: 10px; } #card h2 { font-size: 25px; } #ask { display: none; } }
 @media (max-width: 860px) and (orientation: portrait) {
   header { left: 12px; top: 10px; max-width: calc(100vw - 24px); }
   h1 { font-size: 20px; padding: 8px 14px; }
@@ -73,13 +87,15 @@ input[type=color]::-webkit-color-swatch { border: 0; }
   #count { margin: 0; text-align: right; }
   #paints { height: 124px; }
   #acts { display: flex; justify-content: space-between; }
-  #card { left: 8px; right: 8px; top: auto; bottom: 8px; transform: none; width: auto; max-height: 46vh; padding: 14px 16px 2px; gap: 4px; }
-  #card h2 { font-size: 20px; -webkit-line-clamp: 2; }
-  #medium { display: none; }
-  #ask { margin-top: 2px; font-size: 15px; }
+  #card { left: 8px; right: 8px; bottom: 8px; width: auto; height: 50vh; max-height: none; padding: 16px 18px 2px; gap: 9px; transform: translateY(14px); }
+  #card::after { right: auto; left: 50%; top: -30px; width: 5px; height: 36px; border-radius: 20% 60% 30% 50%; }
+  #card h2 { font-size: 22px; -webkit-line-clamp: 2; }
+  #by { font-size: 17px; margin-top: 4px; -webkit-line-clamp: 2; }
+  #life { font-size: 15px; }
+  #story { flex: 1; }
+  #facts, #about { font-size: 16px; }
+  #ask { display: none; }
   #palette button { height: 40px; }
-  .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 0; }
-  .looking #hint, .looking #tools { visibility: hidden; }
 }
 @media (max-height: 480px) {
   header { left: 10px; top: 8px; } h1 { font-size: 18px; padding: 8px 12px; }
@@ -88,9 +104,10 @@ input[type=color]::-webkit-color-swatch { border: 0; }
   #shelf { bottom: 6px; width: calc(100vw - 16px); grid-template-columns: 118px 1fr auto; gap: 12px; padding: 6px 14px; }
   #name { font-size: 20px; } #count { font-size: 13px; margin-top: 2px; } #paints { height: 78px; }
   #acts button { font-size: 14px; padding: 6px; min-height: 40px; }
-  #card { width: 300px; right: 10px; top: 58px; transform: none; padding: 12px 16px 2px; max-height: none; gap: 5px; }
-  #card h2 { font-size: 19px; -webkit-line-clamp: 2; } #medium, #ask { display: none; } #palette button { height: 40px; }
-  .foot { margin-top: 0; font-size: 14px; }
+  #card { width: min(400px, 48vw); max-height: calc(100vh - 16px); padding: 12px 18px 0; gap: 7px; }
+  #card h2 { font-size: 20px; -webkit-line-clamp: 2; } #by { font-size: 16px; margin-top: 2px; -webkit-line-clamp: 1; } #facts, #about, #life { font-size: 15px; }
+  #ask { display: none; } #palette button { height: 34px; }
+  .foot { font-size: 14px; }
   #panel { right: 10px; top: 56px; width: min(560px, calc(100vw - 20px)); grid-template-columns: 1fr 1fr; gap: 10px 24px; padding: 14px 18px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
