@@ -4,7 +4,7 @@
 
 Pick a color and walk a gallery hung only with public-domain art that matches it. The whole museum is painted in that one color, and only the pictures are not.
 
-**[Walk in](https://quentin-drucker.github.io/museum-of-one-color/)**
+**[Walk in](https://quentin-drucker.github.io/museum-of-one-color/)** · [Watch the trailer in full quality](https://quentin-drucker.github.io/museum-of-one-color/trailer.mp4)
 
 ## What you can do
 
