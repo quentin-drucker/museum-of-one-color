@@ -37,7 +37,7 @@ input[type=color] { width: 58px; height: 36px; padding: 0; border: 2px solid var
 input[type=color]::-webkit-color-swatch-wrapper { padding: 3px; }
 input[type=color]::-webkit-color-swatch { border: 0; }
 
-#shelf { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(1060px, calc(100vw - 48px)); display: grid; grid-template-columns: 185px 1fr auto; align-items: center; gap: 22px; padding: 12px 22px; transition: transform .35s, opacity .35s; }
+#shelf { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(1060px, calc(100vw - 48px)); display: grid; grid-template-columns: 185px 1fr auto; align-items: center; gap: 4px 22px; padding: 8px 22px 12px; transition: transform .35s, opacity .35s; }
 #now { display: grid; }
 #name { font-size: 29px; font-weight: 700; line-height: 1.05; }
 #count { font-size: 15px; margin-top: 5px; }
@@ -45,6 +45,45 @@ input[type=color]::-webkit-color-swatch { border: 0; }
 #acts { display: grid; justify-items: start; }
 .looking header, .looking #tools { visibility: hidden; }
 .looking #shelf { transform: translate(-50%, 140%); opacity: 0; visibility: hidden; }
+
+/* Search sits on top of the paints and opens upward */
+#find { grid-column: 1 / -1; }
+#bar { display: flex; align-items: center; gap: 4px 10px; min-height: 48px; border-bottom: 3px solid var(--ink); border-radius: 2% 1% 3% 1% / 4px 3px 5px 4px; }
+#bar svg { flex: none; }
+#query { flex: 1 1 160px; min-width: 0; height: 44px; font: inherit; font-size: 18px; color: inherit; background: none; border: 0; outline: 0; caret-color: var(--ink); cursor: text; }
+#query::placeholder { color: inherit; opacity: .85; text-overflow: ellipsis; }
+#query:placeholder-shown { text-overflow: ellipsis; }
+#bar:focus-within { border-bottom-width: 5px; margin-bottom: -2px; }
+#picks { display: flex; gap: 8px; max-width: 62%; overflow-x: auto; scrollbar-width: none; }
+#picks:empty { display: none; }
+#picks button { flex: none; min-height: 34px; padding: 3px 12px; background: var(--ink); color: var(--patch); border-radius: 9px 5px 10px 6px; text-decoration: none; }
+#picks button::after { content: '×'; margin-left: 8px; font-size: 19px; line-height: 0; }
+#tally { flex: none; font-size: 15px; }
+#clear, #close { padding: 8px; }
+#drawer { position: absolute; left: 0; right: 0; bottom: calc(100% - 4px); padding: 14px 22px 4px; height: min(480px, calc(100vh - 330px)); display: grid; grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px; }
+#drawer.typing { grid-template-rows: auto fit-content(58%) minmax(100px, 1fr); }
+#tabs { display: flex; gap: 6px; margin-left: -12px; }
+#tabs button { font-size: 18px; }
+#tabs .used::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 6px; background: currentColor; border-radius: 48% 52% 60% 40%; }
+#offers, #found { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ink) transparent; }
+#offers { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 4px; margin-left: -10px; }
+#offers button { font: 500 16px/1.25 'Bricolage Grotesque Variable', sans-serif; padding: 7px 10px; min-height: 40px; text-align: left; }
+#offers em { font-style: normal; font-size: 14px; }
+#offers [aria-pressed=true] { background: var(--ink); color: var(--patch); border-radius: 9px 5px 10px 6px; text-decoration: none; }
+#offers[role=listbox] { flex-direction: column; flex-wrap: nowrap; gap: 0; }
+#offers[role=listbox] button { flex: none; display: flex; align-items: center; gap: 14px; text-decoration: none; border-radius: 10px 6px 11px 7px; }
+#offers[role=listbox] img { width: 38px; height: 38px; object-fit: cover; }
+#offers[role=listbox] span { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
+#offers[role=listbox] b { font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#offers[role=listbox] i { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: 15px; }
+#offers [aria-selected=true] { background: var(--ink); color: var(--patch); }
+#offers p, #found p { padding: 8px 10px; }
+#found { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; border-top: 2px solid var(--ink); padding: 10px 0; }
+#found button { padding: 0; min-height: 0; height: 92px; }
+#found img { display: block; height: 92px; width: auto; max-width: 260px; object-fit: cover; }
+#found button:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+@media (hover: hover) { #found button:hover { outline: 3px solid var(--ink); outline-offset: 1px; } }
+.finding header, .finding #panel { visibility: hidden; }
 
 /* The label: a printed card in the drawing's ink, tied by a cord to the frame it belongs to */
 #card { --ink: var(--print); --patch: var(--paper); color: var(--ink); position: fixed; width: clamp(340px, 31vw, 470px); max-height: calc(100vh - 32px); padding: 28px 30px 12px; display: flex; flex-direction: column; gap: 16px; opacity: 0; transform: translateX(-14px); transition: opacity .35s, transform .35s; }
@@ -58,6 +97,8 @@ input[type=color]::-webkit-color-swatch { border: 0; }
 #facts { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; }
 #facts dt { font-weight: 700; }
 #facts dd { margin: 0; }
+#card #by button, #facts button { font: inherit; padding: 0; min-height: 0; text-align: left; text-decoration: underline 2px; text-underline-offset: 3px; }
+#facts dd span { display: block; font-size: 15px; }
 #card h3 { font: 700 20px/1.2 'Shantell Sans Variable', cursive; margin: 18px 0 6px; }
 #about { font-size: 17px; line-height: 1.5; display: grid; gap: 10px; }
 #source { font-size: 14px; margin-top: 8px; }
@@ -81,7 +122,16 @@ input[type=color]::-webkit-color-swatch { border: 0; }
   #tools { left: 12px; right: auto; top: 54px; padding: 0 4px; }
   #tools button { font-size: 15px; padding: 8px; }
   #panel { left: 12px; right: 12px; width: auto; top: 108px; }
-  #shelf { width: calc(100vw - 16px); bottom: 8px; padding: 12px 14px 4px; grid-template-columns: 1fr; gap: 6px; }
+  /* On a phone the drawer takes the whole screen, with the box at the top, clear of the keyboard */
+  #bar { flex-wrap: wrap; } #picks { order: 1; max-width: none; flex: 1 0 100%; padding-bottom: 7px; }
+  #query { font-size: 16px; }
+  #bar:focus-within { margin-bottom: 0; border-bottom-width: 3px; }
+  .finding #find { position: fixed; inset: -8px; z-index: 5; display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 14px 18px; background: var(--patch); }
+  .finding #shelf { transform: none; left: 8px; }
+  .finding #tally { display: none; }
+  #drawer, #drawer.typing { position: static; flex: 1; height: auto; min-height: 0; padding: 6px 0; }
+  #tabs { overflow-x: auto; scrollbar-width: none; } #tabs button { flex: none; font-size: 16px; }
+  #shelf { width: calc(100vw - 16px); bottom: 8px; padding: 4px 14px 4px; grid-template-columns: minmax(0, 1fr); gap: 6px; }
   #now { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   #name { font-size: 23px; }
   #count { margin: 0; text-align: right; }
@@ -102,7 +152,11 @@ input[type=color]::-webkit-color-swatch { border: 0; }
   #hint { font-size: 14px; padding: 6px 12px; }
   #tools { right: 10px; top: 6px; }
   #shelf { bottom: 6px; width: calc(100vw - 16px); grid-template-columns: 118px 1fr auto; gap: 12px; padding: 6px 14px; }
-  #name { font-size: 20px; } #count { font-size: 13px; margin-top: 2px; } #paints { height: 78px; }
+  #bar { min-height: 34px; } #query { height: 32px; font-size: 16px; } #clear, #close { min-height: 32px; padding: 4px 8px; }
+  .finding #paints, .finding #now, .finding #acts { display: none; }
+  #drawer, #drawer.typing { height: calc(100vh - 62px); padding: 8px 14px 0; gap: 4px; } #tabs button { min-height: 34px; padding: 4px 10px; font-size: 15px; }
+  #found button, #found img { height: 64px; }
+  #name { font-size: 20px; } #count { font-size: 13px; margin-top: 2px; } #paints { height: 70px; }
   #acts button { font-size: 14px; padding: 6px; min-height: 40px; }
   #card { width: min(400px, 48vw); max-height: calc(100vh - 16px); padding: 12px 18px 0; gap: 7px; }
   #card h2 { font-size: 20px; -webkit-line-clamp: 2; } #by { font-size: 16px; margin-top: 2px; -webkit-line-clamp: 1; } #facts, #about, #life { font-size: 15px; }

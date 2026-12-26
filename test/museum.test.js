@@ -28,21 +28,27 @@ test('twelve rooms sideways come back to the first color, and light and dark bot
   assert.equal(roomColor('#a33b2a', 0, -9), null);
 });
 test('every work has its pictures and details', () => {
-  assert.ok(works.length > 400);
+  assert.ok(works.length > 700);
   assert.equal(new Set(works.map(w => w.id)).size, works.length);
   for (const w of works) {
     assert.ok(w.title && w.artist && w.ratio > 0 && w.colors.length, w.id);
     for (const size of ['l', 't']) assert.ok(existsSync(new URL(`../public/art/${size}/${w.id}.webp`, import.meta.url)), w.id);
   }
 });
-test('every label says who made the work, and credits its text', () => {
+test('every work is known beyond its museum, and its label is complete', () => {
+  const texts = JSON.parse(readFileSync(new URL('texts.json', url)));
   for (const w of works) {
-    assert.ok(w.by && w.years.length === 2, w.id);
-    assert.equal(!!w.about, !!w.source, w.id);
-    assert.ok(!/<[a-z]|&[a-z]+;|\[\p{L}/iu.test(w.about || ''), `${w.id} has markup`);
-    if (w.source === 'wiki') assert.match(w.link, /^https:\/\/en\.wikipedia\.org\/wiki\//);
+    assert.ok(w.by && w.museum && w.kind && w.years.length === 2 && w.genres && w.styles && /^https?:/.test(w.url), `${w.id} ${w.title}`);
+    assert.ok(w.fame >= 1, `${w.title} is not notable`);
+    const text = texts[w.id];
+    if (!text) continue;
+    if (text.photo) assert.ok(text.photo.name && text.photo.license && /^https?:/.test(text.photo.terms) && /^https?:/.test(text.photo.page), w.id);
+    if (text.about) assert.ok(['work', 'artist', 'wiki', 'made'].includes(text.source), w.id);
+    assert.ok(!/<[a-z]|&[a-z]+;/i.test(text.about || ''), `${w.id} has markup`);
+    if (text.source === 'wiki') assert.match(text.link, /^https:\/\/en\.wikipedia\.org\/wiki\//);
   }
-  assert.ok(works.filter(w => w.about).length > 600);
+  assert.ok(works.filter(w => texts[w.id]?.about).length > works.length * 0.97);
+  assert.ok(new Set(works.map(w => w.museum)).size > 50);
 });
 test('a room is always filled, without repeats, best matches first', () => {
   for (const hex of sweep) for (const closeness of [0, 1]) {

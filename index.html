@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Museum of One Color</title>
-<meta name="description" content="Pick a color and walk a gallery hung only with public-domain art that matches it.">
+<meta name="description" content="Pick a color and walk a gallery hung only with famous art that matches it, from museums around the world. Search by artist, museum, period, genre or medium.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#a8322a">
 <meta property="og:title" content="Museum of One Color">
-<meta property="og:description" content="Pick a color and walk a gallery hung only with public-domain art that matches it.">
+<meta property="og:description" content="Pick a color and walk a gallery hung only with famous art that matches it, from museums around the world. Search by artist, museum, period, genre or medium.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://quentin-drucker.github.io/museum-of-one-color/">
 <meta property="og:image" content="https://quentin-drucker.github.io/museum-of-one-color/preview.jpg">
@@ -39,9 +39,23 @@
     <h3></h3><div id="about"></div><p id="source"></p>
   </div>
   <div id="mix"><p id="ask">Repaint the museum in one of its colors, or click any spot on the picture.</p><div id="palette"></div></div>
-  <p class="foot"><button id="back">Step back</button><a target="_blank" rel="noopener">See it at the museum in Chicago</a></p>
+  <p class="foot"><button id="back">Step back</button><a target="_blank" rel="noopener">More at the source</a></p>
 </section>
 <footer id="shelf" class="patch">
+  <form id="find" role="search">
+    <div id="drawer" class="patch" hidden>
+      <div id="tabs" role="group" aria-label="Filters"></div>
+      <div id="offers"></div>
+      <div id="found" aria-label="Works found"></div>
+    </div>
+    <div id="bar">
+      <svg viewBox="0 0 26 26" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M17.5 10.6C17.3 15 14 17.6 10.2 17.3 6 17 3.4 13.9 3.7 10.1 4 6 7 3.4 10.9 3.7 14.9 4 17.7 6.8 17.5 10.6ZM16 15.7 22.6 22.4"/></svg>
+      <div id="picks"></div>
+      <input id="query" type="text" role="combobox" aria-label="Search the museum" aria-expanded="false" aria-controls="offers" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <span id="tally" role="status"></span>
+      <button id="clear" type="button" hidden>Clear</button><button id="close" type="button" hidden>Close</button>
+    </div>
+  </form>
   <div id="now"><strong id="name"></strong><span id="count"></span></div>
   <canvas id="paints" tabindex="0" role="slider" aria-label="Paint color" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"></canvas>
   <div id="acts"><button id="rehang">Hang other works</button><button id="surprise">Surprise me</button></div>
