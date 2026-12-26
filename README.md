@@ -1,6 +1,6 @@
 # Museum of One Color
 
-https://github.com/user-attachments/assets/9e11a091-213e-43ee-a8e2-05c8581a0b22
+https://github.com/user-attachments/assets/8004881c-0a82-4c52-9287-a199ab75d231
 
 [![A red gallery is repainted in teal, then ochre, by sweeps of wet paint, and the pictures on its walls change to match](docs/repaint.webp)](https://quentin-drucker.github.io/museum-of-one-color/)
 
