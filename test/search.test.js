@@ -20,7 +20,7 @@ test('museums, periods, genres and mediums are found by name', () => {
   assert.match(first('louvre'), /Louvre/); assert.match(first('luvre'), /Louvre/); assert.match(first('rijks'), /Rijksmuseum/);
   assert.equal(first('1889'), '1889'); assert.equal(first('17th century'), '1600s'); assert.equal(first('1880s'), '1880s');
   assert.equal(first('still life'), 'Still life'); assert.equal(first('impresionism'), 'Impressionism'); assert.equal(first('fresco'), 'Fresco');
-  assert.equal(first('mona lisa'), 'Mona Lisa');
+  assert.equal(first('mona lisa'), 'Mona Lisa'); assert.equal(first('star'), 'The Starry Night');
   assert.deepEqual(readPeriod('1870-1890'), { type: 'period', label: '1870–1890', from: 1870, to: 1890 });
   assert.equal(readPeriod('flowers'), null);
   assert.deepEqual(suggest(index, 'zzqxw'), []); assert.deepEqual(suggest(index, '  '), []);

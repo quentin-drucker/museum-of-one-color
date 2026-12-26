@@ -210,10 +210,11 @@ box = new Paintbox($('paints'), {
 // --- Searching ----------------------------------------------------------------------------------------------------
 
 // The color most of these works share, so that a search opens on a full room
+// The liveliest color that still fills a room with these works
 function commonColor(list) {
   let best = null, most = -1;
   for (const w of list.slice(0, 24)) for (const [c, share] of w.colors.slice(0, 3)) {
-    const n = countMatches(list, '#' + c, settings.closeness) * (0.6 + Math.min(0.12, hexToLch('#' + c).C) * 5) + share;
+    const n = Math.min(SLOTS.length, countMatches(list, '#' + c, settings.closeness)) * (0.15 + Math.min(0.13, hexToLch('#' + c).C) * 14) + share;
     if (n > most) { most = n; best = '#' + c; }
   }
   return best;

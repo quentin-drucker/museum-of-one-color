@@ -2,11 +2,25 @@
 
 https://github.com/user-attachments/assets/9e11a091-213e-43ee-a8e2-05c8581a0b22
 
-[![A red gallery is repainted in teal by a sweep of wet paint, and the pictures on its walls change to match](docs/repaint.webp)](https://quentin-drucker.github.io/museum-of-one-color/)
+[![A red gallery is repainted in teal, then ochre, by sweeps of wet paint, and the pictures on its walls change to match](docs/repaint.webp)](https://quentin-drucker.github.io/museum-of-one-color/)
 
 Pick a color and walk a gallery hung only with famous art that matches it, from 476 museums around the world. The whole museum is painted in that one color, and only the pictures are not.
 
 **[Walk in](https://quentin-drucker.github.io/museum-of-one-color/)** · [Watch the trailer in full quality](https://quentin-drucker.github.io/museum-of-one-color/trailer.mp4)
+
+## Search it
+
+![Typing "van goh" finds Vincent van Gogh, and the museum is rehung with his paintings and repainted to suit them](docs/search.webp)
+
+Ask for an artist, a museum, a period, a genre, a medium or a style, spelled roughly right. The museum is rehung with what you find.
+
+| Browse 476 museums | Walk through one artist |
+|---|---|
+| [![The search panel open on its list of museums, above rows of famous works](docs/museums.webp)](docs/museums.webp) | [![A moss green room hung only with paintings by Claude Monet](docs/monet.webp)](docs/monet.webp) |
+
+Ask for one work and you are walked up to it, with its label beside it:
+
+![Typing "starry nigt" floods the museum with indigo and leads to The Starry Night and its label](docs/visit.webp)
 
 ## What you can do
 
