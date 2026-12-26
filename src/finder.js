@@ -60,7 +60,7 @@ export class Finder {
     if (typed) {
       this.list = suggest(this.index, typed); this.shows = null;
       offers.setAttribute('role', 'listbox');
-      offers.replaceChildren(...this.list.map((o, i) => make('button', { type: 'button', id: 'offer-' + i, role: 'option', tabIndex: -1, onclick: () => this.take(o), onpointerenter: () => { this.at = i; this.mark(); } },
+      offers.replaceChildren(...this.list.map((o, i) => make('button', { type: 'button', id: 'offer-' + i, role: 'option', tabIndex: -1, onclick: () => this.take(o), onpointermove: () => { if (this.at !== i) { this.at = i; this.mark(); } } },
         ...(o.work ? [make('img', { src: `./art/t/${o.work.id}.webp`, alt: '' })] : []),
         make('span', {}, make('b', { textContent: o.work ? o.work.title : o.pick.type === 'words' ? `Titles with “${o.pick.label}”` : o.pick.label }), make('i', { textContent: o.work ? o.work.artist : o.pick.type === 'words' ? 'Search' : TYPES[o.pick.type] })),
         make('em', { textContent: o.work ? '' : sift(this.index.works, [o.pick]).length })))
