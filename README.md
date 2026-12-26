@@ -10,9 +10,9 @@ Pick a color and walk a gallery hung only with famous art that matches it, from 
 
 ## Search it
 
-![Typing "van goh" finds Vincent van Gogh, and the museum is rehung with his paintings and repainted to suit them](docs/search.webp)
+![Typing "van goh" finds Vincent van Gogh, and the room is rehung with his paintings and repainted to suit them](docs/search.webp)
 
-Ask for an artist, a museum, a period, a genre, a medium or a style, spelled roughly right. The museum is rehung with what you find.
+Ask for an artist, a museum, a period, a genre, a medium or a style, spelled roughly right. What you find hangs in the room you are in. Walk through a doorway or pick a paint, and the whole collection is back.
 
 | Browse 476 museums | Walk through one artist |
 |---|---|
@@ -26,7 +26,7 @@ Ask for one work and you are walked up to it, with its label beside it:
 
 - **Pick a paint.** Each dab in the paint field is a color, and its size shows how many works match it. Press one and wet paint sweeps through the rooms. The pictures it reaches are painted over, and matching ones are uncovered in their place.
 - **Take a color from a picture.** Step up to a picture and click any spot on it, or one of its main colors. The museum is repainted in that color, and the picture stays where it is.
-- **Search.** The bar above the paints finds artists, museums, periods, genres, mediums, styles and titles, and forgives spelling ("van goh", "monay"). Open it to browse them all and combine them: Louvre, 1600s, portraits. The museum is rehung with what you found, and color still works on top. Artist and museum names on a label are searches too.
+- **Search.** The bar above the paints finds artists, museums, periods, genres, mediums, styles and titles, and forgives spelling ("van goh", "monay"). Open it to browse them all and combine them: Louvre, 1600s, portraits. What you found hangs in the room you are in, twelve at a time, until you walk on or pick a paint. Artist and museum names on a label are searches too.
 - **Read the label.** It hangs beside the picture you stepped up to: who made it, when, where, from what and how large, with a short text about the work, the artist or how such a piece is made.
 - **Walk through the color map.** Every doorway leads to a neighboring color, named over the door. In the direction you start out facing, rooms get lighter; behind you they get darker; sideways the hue turns, and twelve rooms bring you back to where you began.
 - **Hang other works** in the room, or let **Surprise me** pick the paint.
@@ -50,7 +50,7 @@ Your cursor is a brush loaded with the paint of the room you are in, or with wha
 ## How it works
 
 1. **The collection.** 2,968 paintings, frescoes, drawings, prints and photographs. Fame is measured by how many language editions of Wikipedia have an article about the work itself: at least five, or a place among the highlights of the museums in Chicago and Cleveland. The best known are always in, and the rest are chosen paint by paint, the most famous match first. For the rarest colors, 148 more come from Chicago by world-famous artists, such as Hiroshige and Toulouse-Lautrec. Museums and dates come from Wikidata.
-2. **Matching.** Colors are compared in OKLab, where equal distances look equal. A work's score is how much of its surface is close to the paint. Hue has to be right, how vivid it is may differ a little, and vivid colors count from a smaller patch, because a red cloak makes a red picture. Bright green and violet are rare in famous art, so there the nearest works fill the walls and the label says so.
+2. **Matching.** Colors are compared in OKLab, where equal distances look equal. A work's score is how much of its surface is close to the paint. Hue has to be right, how vivid it is may differ a little, and vivid colors count from a smaller patch, because a red cloak makes a red picture. Bright green and violet are rare in famous art, so there the nearest works fill the walls and the label says so. Outside a search, no room repeats an artist or a subject, so lookalikes do not hang side by side.
 3. **Search** runs in the page. A typed word is compared with every name by its letters, allowing for slips, and by how it sounds.
 4. **The look.** It comes from Matisse's *The Red Studio* (1911): flat pigment, furniture drawn in bare lines, and pictures as the only things in full color. The brushwork, the ragged edge of the paint and the dry gaps in the lines are all shaders. There are no texture or model files.
 5. **Sound** is made in the browser from sine waves and filtered noise. Each hue has its own chord.
