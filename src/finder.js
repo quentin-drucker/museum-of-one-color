@@ -6,8 +6,8 @@ const make = (name, props = {}, ...children) => { const e = Object.assign(docume
 const PAGE = 48;
 
 export class Finder {
-  constructor(index, { change, visit, open }) {
-    Object.assign(this, { index, change, visit, onopen: open });
+  constructor(index, { change, visit, open, close }) {
+    Object.assign(this, { index, change, visit, onopen: open, onclose: close });
     this.picks = []; this.tab = 'artist'; this.at = -1; this.list = []; this.shown = PAGE;
     const box = this.box = $('query');
     box.addEventListener('focus', () => this.toggle(true));
@@ -39,7 +39,7 @@ export class Finder {
     $('drawer').hidden = !on; $('close').hidden = !on;
     this.box.setAttribute('aria-expanded', on);
     document.body.classList.toggle('finding', on);
-    if (on) { this.draw(); this.onopen(); } else { this.box.value = ''; this.at = -1; }
+    if (on) { this.draw(); this.onopen(); } else { this.box.value = ''; this.at = -1; this.onclose(); }
   }
   // Changes the filters without telling anyone, for "Start over" and its undo
   put(picks) { this.picks = picks; this.works = picks.length ? sift(this.index.works, picks) : this.index.works; this.shown = PAGE; this.bar(); if (this.isOpen) this.draw(); }
