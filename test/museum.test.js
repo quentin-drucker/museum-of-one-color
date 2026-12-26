@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { hexToLch, lchToHex, roomColor, inkFor, patchFor, wetShade, contrast, colorName } from '../src/color.js';
-import { prepare, rank, choose, countMatches, ENOUGH } from '../src/match.js';
+import { prepare, rank, choose, chooseFound, countMatches, ENOUGH } from '../src/match.js';
 import { keepInside, roomAt, hang, SLOTS, WALLS, HALF, DOOR, PITCH, BODY } from '../src/plan.js';
 
 const url = new URL('../public/art/works.json', import.meta.url);
@@ -60,6 +60,28 @@ test('a room is always filled, without repeats, best matches first', () => {
   const ranked = rank(works, '#2f6f8f', 0.5);
   assert.notDeepEqual(choose(ranked, 12, 0), choose(ranked, 12, 1));
   assert.ok(!choose(ranked, 12, 0, new Set([ranked[0].work.id])).includes(ranked[0].work));
+});
+test('no two works in a room are alike', () => {
+  let matching = 0, all = 0;
+  for (const hex of sweep) {
+    const ranked = rank(works, hex, 0.6), score = new Map(ranked.map(r => [r.work, r.score]));
+    for (const turn of [0, 1, 5]) {
+      const room = choose(ranked, SLOTS.length, turn), kin = room.flatMap(w => w.kin), artists = room.map(w => w.artist).filter(a => a !== 'Unknown artist');
+      assert.equal(room.length, SLOTS.length);
+      assert.equal(new Set(kin).size, kin.length, room.map(w => w.title).join(' | '));
+      assert.equal(new Set(artists).size, artists.length);
+    }
+    const most = Math.min(SLOTS.length, countMatches(works, hex, 0.6));
+    all += most; matching += Math.min(most, choose(ranked, SLOTS.length).filter(w => score.get(w) >= ENOUGH).length);
+  }
+  assert.ok(matching / all > 0.85, `rooms still match their color: ${matching} of ${all}`);
+});
+test('a search shows everything it found, once', () => {
+  for (const found of [works.filter(w => w.artist === 'Claude Monet'), works.filter(w => w.museum === 'Louvre'), works.slice(0, 3)]) {
+    const ranked = rank(found, '#2f6f8f', 0.6), pages = Math.ceil(found.length / SLOTS.length), seen = [];
+    for (let t = 0; t < pages; t++) seen.push(...chooseFound(ranked, SLOTS.length, t));
+    assert.equal(seen.length, found.length); assert.equal(new Set(seen).size, found.length);
+  }
 });
 test('pictures stay in their space, clear of doorways, corners and each other', () => {
   for (let turn = 0; turn < 40; turn++) {

@@ -165,3 +165,4 @@ input[type=color]::-webkit-color-swatch { border: 0; }
   #panel { right: 10px; top: 56px; width: min(560px, calc(100vw - 20px)); grid-template-columns: 1fr 1fr; gap: 10px 24px; padding: 14px 18px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+#rehang:disabled { opacity: .5; cursor: default; }

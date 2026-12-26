@@ -3,7 +3,7 @@ import '@fontsource-variable/shantell-sans';
 import '@fontsource-variable/bricolage-grotesque';
 import './style.css';
 import { hexToLch, rgbToHex, roomColor, inkFor, patchFor, wetShade, colorName } from './color.js';
-import { prepare, rank, choose, countMatches } from './match.js';
+import { prepare, rank, choose, chooseFound, countMatches } from './match.js';
 import { HALF, PITCH, SLOTS, WALLS, roomAt, roomCenter, keepInside, route, hang } from './plan.js';
 import { shared, setPaint, settlePaint } from './paint.js';
 import { buildRoom, setSharpness } from './room.js';
@@ -47,11 +47,12 @@ const hereHex = () => hexFor(...here);
 let dirty = 2;
 const stir = (frames = 2) => { dirty = Math.max(dirty, frames); };
 
-let pool = works; // the works a search has left to hang
+let pool = works; // what a search found; it hangs in the visitor's room only, like a passing exhibition
+const searching = () => pool !== works;
 const ranked = new Map();
 function rankFor(hex) {
   const k = hex + settings.closeness;
-  if (!ranked.has(k)) { if (ranked.size > 60) ranked.clear(); ranked.set(k, rank(pool, hex, settings.closeness)); }
+  if (!ranked.has(k)) { if (ranked.size > 60) ranked.clear(); ranked.set(k, rank(works, hex, settings.closeness)); }
   return ranked.get(k);
 }
 const wanted = () => {
@@ -67,9 +68,11 @@ function planFor(r, a, except) {
   if (!plans.has(k)) {
     const taken = new Set(except ? [except.id] : []);
     for (const plan of plans.values()) for (const item of plan) if (item) taken.add(item.work.id);
-    const list = rankFor(hexFor(r, a)).filter(x => x.work !== except);
-    let picked = choose(list, SLOTS.length, turns.get(k) || 0, taken);
-    if (guest && r === here[0] && a === here[1]) picked = [guest, ...picked.filter(w => w !== guest)].slice(0, SLOTS.length);
+    const turn = turns.get(k) || 0, found = searching() && r === here[0] && a === here[1];
+    const list = (found ? rank(pool, hexFor(r, a), settings.closeness) : rankFor(hexFor(r, a))).filter(x => x.work !== except);
+    const asked = guest && r === here[0] && a === here[1] ? guest : null;
+    let picked = found ? chooseFound(list, SLOTS.length, turn) : choose(list, SLOTS.length, turn, taken, asked);
+    if (found && asked) picked = [asked, ...picked.filter(w => w !== asked)].slice(0, SLOTS.length);
     plans.set(k, hang(picked));
   }
   return plans.get(k);
@@ -125,7 +128,8 @@ const settle = room => [room, ...room.veils].forEach(x => settlePaint(x.paint));
 const SPREAD = 11, reachTime = d => (d / SPREAD) ** 0.8;
 const spot = new THREE.Vector3();
 
-function startFlood(hex, from) {
+function startFlood(hex, from, search = false) {
+  if (!search) endSearch('New paint, so the whole collection is back.');
   rooms.forEach(settle);
   // ponytail: one sweep at a time; starting another finishes the first at once
   shared.uFrom.value.copy(from); shared.uSpread.value = 0;
@@ -158,7 +162,7 @@ function rehang(keep = null) {
   }
   location.replace('#' + base.slice(1));
 }
-function repaint(hex, from, keep) { startFlood(hex, from); rehang(keep); }
+function repaint(hex, from, keep, search) { startFlood(hex, from, search); rehang(keep); }
 const inFront = () => {
   aimCamera();
   return caster.ray.at(Math.min(5.5, cast(0, 0.1).hit?.distance ?? 5.5), new THREE.Vector3());
@@ -176,8 +180,13 @@ const say = (() => {
   let timer;
   return (text, seconds = 7) => { $('hint').textContent = text; clearTimeout(timer); timer = setTimeout(() => { $('hint').textContent = ''; }, seconds * 1000); };
 })();
-const matches = hex => { const n = countMatches(pool, hex, settings.closeness); return n ? `${n} work${n === 1 ? '' : 's'} in this color` : 'No match: the nearest works'; };
-function label(hex) { $('name').textContent = colorName(hex); $('count').textContent = matches(hex); }
+const matches = hex => { const n = countMatches(works, hex, settings.closeness); return n ? `${n} work${n === 1 ? '' : 's'} in this color` : 'No match: the nearest works'; };
+function label(hex) {
+  $('name').textContent = colorName(hex);
+  $('count').textContent = searching() && hex === hereHex() ? pool.length > SLOTS.length ? `${SLOTS.length} of the ${pool.length.toLocaleString('en-US')} found hang here` : `${pool.length} found, hanging here` : matches(hex);
+  $('rehang').textContent = searching() ? 'Hang more of these' : 'Hang other works';
+  $('rehang').disabled = searching() && pool.length <= SLOTS.length;
+}
 function dress() {
   const hex = hereHex(), ink = inkFor(hex);
   root.style.setProperty('--wall', hex); root.style.setProperty('--ink', ink); root.style.setProperty('--patch', patchFor(hex));
@@ -198,9 +207,9 @@ function loadBrush(tip = wetShade(hereHex())) {
   root.style.setProperty('--brush', cursor('', 'default'));
   root.style.setProperty('--brush-on', cursor('M22 4.5L26 3M23.5 9L28 9.5M4.5 22L3 26M9 23.5L9.5 28', 'pointer')); // little splashes: this can be clicked
 }
-let box = null;
+let box = null, finder = null;
 box = new Paintbox($('paints'), {
-  count: hex => countMatches(pool, hex, settings.closeness),
+  count: hex => countMatches(works, hex, settings.closeness),
   hover: hex => { label(hex || hereHex()); loadBrush(hex || undefined); if (hex && matchMedia('(hover: hover)').matches) sound.dab(hexToLch(hex)); },
   start: hex => startFlood(hex, inFront()),
   drag: recolor,
@@ -209,7 +218,6 @@ box = new Paintbox($('paints'), {
 
 // --- Searching ----------------------------------------------------------------------------------------------------
 
-// The color most of these works share, so that a search opens on a full room
 // The liveliest color that still fills a room with these works
 function commonColor(list) {
   let best = null, most = -1;
@@ -220,21 +228,29 @@ function commonColor(list) {
   return best;
 }
 function hangFound(list) {
-  leave(); pool = list; ranked.clear(); box.recount(); guest = null;
-  if (!list.length) return;
+  leave(); pool = list.length ? list : works; guest = null;
+  if (!list.length) { label(hereHex()); return; }
   const enough = countMatches(list, hereHex(), settings.closeness) >= Math.min(SLOTS.length, list.length * 0.4);
-  repaint(enough ? hereHex() : commonColor(list), inFront());
+  repaint(enough ? hereHex() : commonColor(list), inFront(), null, searching());
+}
+// Moving on ends a search: what was found stays on the walls it was hung on, everywhere else has the whole collection
+function endSearch(why) {
+  if (!searching() && !finder?.picks.length) return false;
+  finder.put([]); pool = works; label(hereHex()); say(why);
+  return true;
 }
 function visit(work) {
   leave(); halt(); path = []; target = null;
-  if (!pool.includes(work)) finder.put([]), pool = works, ranked.clear(), box.recount();
   const up = rooms.get(key(...here)).pictures.find(p => p.hung?.work === work && !p.next);
   if (up) { lookAt(up); return; }
   guest = work;
   const vivid = ([c, share]) => share * (0.25 + hexToLch('#' + c).C * 6);
-  repaint('#' + work.colors.reduce((a, b) => (vivid(b) > vivid(a) ? b : a))[0], inFront());
+  repaint('#' + work.colors.reduce((a, b) => (vivid(b) > vivid(a) ? b : a))[0], inFront(), null, searching() && pool.includes(work));
 }
-const finder = new Finder(makeIndex(works), { change: hangFound, visit, open: () => { leave(); panel(false); sound.wake(); } });
+finder = new Finder(makeIndex(works), {
+  change: hangFound, visit, open: () => { leave(); panel(false); sound.wake(); },
+  close: () => { if (searching()) say('Your search hangs in this room. Walk through a doorway or pick a paint, and the whole collection is back.', 10); },
+});
 
 const KNOBS = ['closeness', 'line', 'speed', 'volume'];
 let rematch;
@@ -255,7 +271,7 @@ $('surprise').onclick = () => surprise(inFront());
 function surprise(from) {
   let hex;
   do {
-    const c = pool[Math.floor(Math.random() * pool.length)].colors;
+    const c = works[Math.floor(Math.random() * works.length)].colors;
     hex = '#' + c[Math.floor(Math.random() * Math.min(4, c.length))][0];
   } while (hexToLch(hex).C < 0.05 || Math.abs(hexToLch(hex).h - hexToLch(base).h) < 25);
   repaint(hex, from);
@@ -273,11 +289,12 @@ $('reset').onclick = () => {
   clearTimeout(undoTimer);
   const go = s => {
     leave(); halt(); path = []; night = s.night; $('night').setAttribute('aria-pressed', night);
-    finder.toggle(false); finder.put(s.picks); pool = finder.works; ranked.clear(); guest = null;
+    finder.toggle(false); guest = null;
     Object.assign(settings, s.settings); store.set(settings); showKnobs();
     shared.uLine.value = settings.line; sound.setVolume(settings.volume);
     Object.assign(eye, s.eye); arrive(); box.recount();
-    repaint(s.hex, new THREE.Vector3(eye.x, 0, eye.z - 1));
+    finder.put(s.picks); pool = s.picks.length && finder.works.length ? finder.works : works;
+    repaint(s.hex, new THREE.Vector3(eye.x, 0, eye.z - 1), null, true);
   };
   if (undo) { go(undo); forget(); return; }
   const was = { picks: finder.picks, night, settings: { ...settings }, eye: { ...eye, y: EYE }, hex: hereHex() }, [cx, cz] = roomCenter(...here);
@@ -511,10 +528,11 @@ function arrive() {
   const [r, a] = roomAt(eye.x, eye.z);
   if (r === here[0] && a === here[1]) return;
   here = [r, a];
+  const left = endSearch('You walked on from your search, so the whole collection is back.');
   sync(); dress();
   sound.chord(hexToLch(hereHex()));
   location.replace('#' + hereHex().slice(1));
-  if (!toured) { toured = true; say('Every doorway leads to a neighboring color. The first room looks ahead to lighter paint, back to darker, and sideways to new hues.', 9); }
+  if (!toured && !left) { toured = true; say('Every doorway leads to a neighboring color. The first room looks ahead to lighter paint, back to darker, and sideways to new hues.', 9); }
 }
 let walked = 0, stuck = 0;
 function move(dt) {
