@@ -49,13 +49,14 @@ export class Paintbox {
   }
   recount() {
     this.dabs = [];
-    const random = randomFrom(11), size = Math.min(this.w / this.columns, (this.h - 2 * EDGE) / TONES.length);
+    const counts = Array.from({ length: this.columns * TONES.length }, (_, i) => this.count(this.hexAt(Math.floor(i / TONES.length), i % TONES.length)));
+    const most = Math.max(6, ...counts), random = randomFrom(11), size = Math.min(this.w / this.columns, (this.h - 2 * EDGE) / TONES.length);
     for (let c = 0; c < this.columns; c++) for (let r = 0; r < TONES.length; r++) {
       const hex = this.hexAt(c, r);
       this.dabs.push({
-        hex, x: (c + 0.5) * this.w / this.columns, y: EDGE + (r + 0.5) * (this.h - 2 * EDGE) / TONES.length, n: this.count(hex),
+        hex, x: (c + 0.5) * this.w / this.columns, y: EDGE + (r + 0.5) * (this.h - 2 * EDGE) / TONES.length,
         shape: Array.from({ length: 9 }, () => 0.86 + random() * 0.26), tilt: random() * 6,
-        size: size * (0.2 + 0.34 * Math.min(1, Math.sqrt(this.count(hex) / 110))),
+        size: size * (0.2 + 0.34 * Math.sqrt(Math.min(1, counts[c * TONES.length + r] / most))),
       });
     }
     this.draw();

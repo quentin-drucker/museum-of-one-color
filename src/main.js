@@ -8,15 +8,18 @@ import { HALF, PITCH, SLOTS, WALLS, roomAt, roomCenter, keepInside, route, hang 
 import { shared, setPaint, settlePaint } from './paint.js';
 import { buildRoom, setSharpness } from './room.js';
 import { Paintbox } from './paintbox.js';
+import { makeIndex } from './search.js';
+import { Finder } from './finder.js';
 import * as sound from './sound.js';
 
 const $ = id => document.getElementById(id);
 const stage = $('museum'), root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const START = '#a8322a'; // Matisse's studio
-const DEFAULTS = { closeness: 0.35, line: 1.4, speed: 1, volume: 0.6 };
+const DEFAULTS = { closeness: 0.6, line: 1.4, speed: 1, volume: 0.6 };
 const store = { get() { try { return JSON.parse(localStorage.getItem('museum-of-one-color')) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem('museum-of-one-color', JSON.stringify(v)); } catch { /* private window */ } } };
 const settings = { ...DEFAULTS, ...store.get() };
+if (settings.closeness === 0.35) settings.closeness = DEFAULTS.closeness; // the default before the collection grew
 
 const [works] = await Promise.all([
   fetch('./art/works.json').then(r => r.json()).then(prepare),
@@ -44,10 +47,11 @@ const hereHex = () => hexFor(...here);
 let dirty = 2;
 const stir = (frames = 2) => { dirty = Math.max(dirty, frames); };
 
+let pool = works; // the works a search has left to hang
 const ranked = new Map();
 function rankFor(hex) {
   const k = hex + settings.closeness;
-  if (!ranked.has(k)) { if (ranked.size > 60) ranked.clear(); ranked.set(k, rank(works, hex, settings.closeness)); }
+  if (!ranked.has(k)) { if (ranked.size > 60) ranked.clear(); ranked.set(k, rank(pool, hex, settings.closeness)); }
   return ranked.get(k);
 }
 const wanted = () => {
@@ -57,13 +61,16 @@ const wanted = () => {
 };
 const isHere = room => room.right === here[0] && room.ahead === here[1];
 
+let guest = null; // a work asked for by name: it gets a place whatever the color
 function planFor(r, a, except) {
   const k = key(r, a);
   if (!plans.has(k)) {
     const taken = new Set(except ? [except.id] : []);
     for (const plan of plans.values()) for (const item of plan) if (item) taken.add(item.work.id);
     const list = rankFor(hexFor(r, a)).filter(x => x.work !== except);
-    plans.set(k, hang(choose(list, SLOTS.length, turns.get(k) || 0, taken)));
+    let picked = choose(list, SLOTS.length, turns.get(k) || 0, taken);
+    if (guest && r === here[0] && a === here[1]) picked = [guest, ...picked.filter(w => w !== guest)].slice(0, SLOTS.length);
+    plans.set(k, hang(picked));
   }
   return plans.get(k);
 }
@@ -93,7 +100,7 @@ function sync() {
       scene.add(room.group);
       for (const p of room.pictures) { p.onload = () => stir(); p.onhang = q => hungNow(room, q); }
       signs(room);
-      planFor(r, a).forEach((item, i) => { room.pictures[i].change(item, isHere(room) ? 'l' : 't'); });
+      planFor(r, a).forEach((item, i) => { if (item) room.pictures[i].change(item, isHere(room) ? 'l' : 't'); });
     }
     room.pictures.forEach(p => p.resize(isHere(room) ? 'l' : 't'));
   }
@@ -106,7 +113,9 @@ function sync() {
   stir();
 }
 function hungNow(room, picture) {
-  if (isHere(room)) { sound.hangUp(); if (picture.size !== 'l') picture.resize('l'); }
+  if (!isHere(room)) return;
+  sound.hangUp(); if (picture.size !== 'l') picture.resize('l');
+  if (picture.hung.work === guest) { guest = null; lookAt(picture); }
 }
 
 // --- Repainting ---------------------------------------------------------------------------------------------------
@@ -142,7 +151,7 @@ function rehang(keep = null) {
     if (!room) continue; // it hangs its own pictures once built
     planFor(r, a, keep?.hung.work).forEach((item, i) => {
       const p = room.pictures[i];
-      if (p === keep || (!p.next && p.hung?.work === item.work)) return;
+      if (p === keep || (!p.next && p.hung?.work === item?.work)) return;
       const d = p.holder.getWorldPosition(spot).distanceTo(shared.uFrom.value);
       p.change(item, isHere(room) ? 'l' : 't', calm.matches ? 0 : Math.max(0, reachTime(d) - elapsed) + (i % 5) * 0.06);
     });
@@ -157,7 +166,7 @@ const inFront = () => {
 function moreWorks() {
   const k = key(...here), room = rooms.get(k), n = turns.get(k) || 0;
   plans.delete(k); turns.set(k, n + 1);
-  planFor(...here).forEach((item, i) => { if (room.pictures[i].hung?.work !== item.work) room.pictures[i].change(item, 'l', calm.matches ? 0 : i * 0.09); });
+  planFor(...here).forEach((item, i) => { if (room.pictures[i].hung?.work !== item?.work) room.pictures[i].change(item, 'l', calm.matches ? 0 : i * 0.09); });
   sound.wake(); stir();
 }
 
@@ -167,7 +176,7 @@ const say = (() => {
   let timer;
   return (text, seconds = 7) => { $('hint').textContent = text; clearTimeout(timer); timer = setTimeout(() => { $('hint').textContent = ''; }, seconds * 1000); };
 })();
-const matches = hex => { const n = countMatches(works, hex, settings.closeness); return n ? `${n} work${n === 1 ? '' : 's'} in this color` : 'No match: the nearest works'; };
+const matches = hex => { const n = countMatches(pool, hex, settings.closeness); return n ? `${n} work${n === 1 ? '' : 's'} in this color` : 'No match: the nearest works'; };
 function label(hex) { $('name').textContent = colorName(hex); $('count').textContent = matches(hex); }
 function dress() {
   const hex = hereHex(), ink = inkFor(hex);
@@ -191,12 +200,40 @@ function loadBrush(tip = wetShade(hereHex())) {
 }
 let box = null;
 box = new Paintbox($('paints'), {
-  count: hex => countMatches(works, hex, settings.closeness),
+  count: hex => countMatches(pool, hex, settings.closeness),
   hover: hex => { label(hex || hereHex()); loadBrush(hex || undefined); if (hex && matchMedia('(hover: hover)').matches) sound.dab(hexToLch(hex)); },
   start: hex => startFlood(hex, inFront()),
   drag: recolor,
   commit: hex => { if (hex !== base) recolor(hex); rehang(); },
 });
+
+// --- Searching ----------------------------------------------------------------------------------------------------
+
+// The color most of these works share, so that a search opens on a full room
+function commonColor(list) {
+  let best = null, most = -1;
+  for (const w of list.slice(0, 24)) for (const [c, share] of w.colors.slice(0, 3)) {
+    const n = countMatches(list, '#' + c, settings.closeness) * (0.6 + Math.min(0.12, hexToLch('#' + c).C) * 5) + share;
+    if (n > most) { most = n; best = '#' + c; }
+  }
+  return best;
+}
+function hangFound(list) {
+  leave(); pool = list; ranked.clear(); box.recount(); guest = null;
+  if (!list.length) return;
+  const enough = countMatches(list, hereHex(), settings.closeness) >= Math.min(SLOTS.length, list.length * 0.4);
+  repaint(enough ? hereHex() : commonColor(list), inFront());
+}
+function visit(work) {
+  leave(); halt(); path = []; target = null;
+  if (!pool.includes(work)) finder.put([]), pool = works, ranked.clear(), box.recount();
+  const up = rooms.get(key(...here)).pictures.find(p => p.hung?.work === work && !p.next);
+  if (up) { lookAt(up); return; }
+  guest = work;
+  const vivid = ([c, share]) => share * (0.25 + hexToLch('#' + c).C * 6);
+  repaint('#' + work.colors.reduce((a, b) => (vivid(b) > vivid(a) ? b : a))[0], inFront());
+}
+const finder = new Finder(makeIndex(works), { change: hangFound, visit, open: () => { leave(); panel(false); sound.wake(); } });
 
 const KNOBS = ['closeness', 'line', 'speed', 'volume'];
 let rematch;
@@ -217,7 +254,7 @@ $('surprise').onclick = () => surprise(inFront());
 function surprise(from) {
   let hex;
   do {
-    const c = works[Math.floor(Math.random() * works.length)].colors;
+    const c = pool[Math.floor(Math.random() * pool.length)].colors;
     hex = '#' + c[Math.floor(Math.random() * Math.min(4, c.length))][0];
   } while (hexToLch(hex).C < 0.05 || Math.abs(hexToLch(hex).h - hexToLch(base).h) < 25);
   repaint(hex, from);
@@ -235,14 +272,15 @@ $('reset').onclick = () => {
   clearTimeout(undoTimer);
   const go = s => {
     leave(); halt(); path = []; night = s.night; $('night').setAttribute('aria-pressed', night);
+    finder.toggle(false); finder.put(s.picks); pool = finder.works; ranked.clear(); guest = null;
     Object.assign(settings, s.settings); store.set(settings); showKnobs();
     shared.uLine.value = settings.line; sound.setVolume(settings.volume);
     Object.assign(eye, s.eye); arrive(); box.recount();
     repaint(s.hex, new THREE.Vector3(eye.x, 0, eye.z - 1));
   };
   if (undo) { go(undo); forget(); return; }
-  const was = { night, settings: { ...settings }, eye: { ...eye, y: EYE }, hex: hereHex() }, [cx, cz] = roomCenter(...here);
-  go({ night: false, settings: DEFAULTS, eye: { x: cx, z: cz + 4.6, y: EYE, yaw: 0, pitch: 0 }, hex: START });
+  const was = { picks: finder.picks, night, settings: { ...settings }, eye: { ...eye, y: EYE }, hex: hereHex() }, [cx, cz] = roomCenter(...here);
+  go({ picks: [], night: false, settings: DEFAULTS, eye: { x: cx, z: cz + 4.6, y: EYE, yaw: 0, pitch: 0 }, hex: START });
   undo = was; $('reset').textContent = 'Undo';
   undoTimer = setTimeout(forget, 12000);
 };
@@ -252,19 +290,34 @@ $('reset').onclick = () => {
 let viewing = null, target = null, path = [], dip = null, pixels = null;
 const TOLD = { work: 'About this work', artist: 'About the artist', wiki: 'About the artist', made: 'How it was made' };
 function tag(text, content) { const e = document.createElement(text); e.textContent = content; return e; }
-function fillCard(work, at, picture) {
-  const card = $('card'), page = `https://www.artic.edu/artworks/${work.id}`;
-  card.querySelector('h2').textContent = work.title;
-  $('by').textContent = work.by; $('by').className = work.by.length > 70 ? 'many' : ''; $('life').textContent = work.life;
-  $('facts').replaceChildren(...[['Date', work.date], ['Place', work.place], ['Made of', work.medium], ['Size', work.size]]
-    .filter(([, value]) => value).flatMap(([name, value]) => [tag('dt', name), tag('dd', value)]));
-  card.querySelector('h3').textContent = TOLD[work.source] || '';
-  $('about').replaceChildren(...(work.about || '').split('\n').filter(Boolean).map(p => tag('p', p)));
-  const link = (text, href) => Object.assign(tag('a', text), { href, target: '_blank', rel: 'noopener' }), from = $('source');
-  if (work.source === 'wiki') from.replaceChildren('Excerpt from ', link('Wikipedia', work.link), ', ', link('CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'));
-  else if (work.source === 'work' || work.source === 'artist') from.replaceChildren('Excerpt from the Art Institute of Chicago, ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'));
+// The longer texts arrive after the museum has opened
+const texts = fetch('./art/texts.json').then(r => r.json()).catch(() => ({}));
+const seek = (type, label) => Object.assign(tag('button', label), { type: 'button', title: `Show everything here: ${label}`, onclick: () => finder.set([{ type, label }]) });
+async function fillStory(work) {
+  const { about = '', source, link: href, photo } = (await texts)[work.id] || {}, card = $('card'), from = $('source');
+  if (viewing?.hung.work !== work) return;
+  card.querySelector('h3').textContent = TOLD[source] || '';
+  $('about').replaceChildren(...about.split('\n').filter(Boolean).map(p => tag('p', p)));
+  const link = (text, href) => Object.assign(tag('a', text), { href, target: '_blank', rel: 'noopener' });
+  if (href) from.replaceChildren('Excerpt from ', link('Wikipedia', href), ', ', link('CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'));
+  else if (source === 'work' && work.museum.startsWith('Cleveland')) from.replaceChildren('Excerpt from the Cleveland Museum of Art');
+  else if (source === 'work' || source === 'artist') from.replaceChildren('Excerpt from the Art Institute of Chicago, ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'));
   else from.replaceChildren();
-  card.querySelector('.foot a').href = page;
+  if (photo) from.append(tag('span', from.childNodes.length ? '. ' : ''), 'Image: ', link('Wikimedia Commons', photo.page), ` (${photo.name}), `, link(photo.license, photo.terms), ', resized');
+  if (viewing.hung.work === work) hangCard();
+}
+function fillCard(work, at, picture) {
+  const card = $('card');
+  card.querySelector('h2').textContent = work.title;
+  $('by').replaceChildren(work.by === work.artist && work.artist !== 'Unknown artist' ? seek('artist', work.artist) : work.by); $('by').className = work.by.length > 70 ? 'many' : ''; $('life').textContent = work.life;
+  $('facts').replaceChildren(...[['Date', work.date], ['Place', work.place], ['Made of', work.medium], ['Size', work.size], ['Hangs in', work.museum]]
+    .filter(([, value]) => value).flatMap(([name, value]) => {
+      const dd = tag('dd', value);
+      if (name === 'Hangs in') dd.replaceChildren(seek('museum', value), work.city ? tag('span', work.city) : '');
+      return [tag('dt', name), dd];
+    }));
+  card.querySelector('h3').textContent = ''; $('about').replaceChildren(); $('source').replaceChildren();
+  card.querySelector('.foot a').href = work.url;
   $('palette').replaceChildren(...work.colors.slice(0, 6).map(([hex]) => {
     const b = document.createElement('button');
     b.style.background = '#' + hex; b.setAttribute('aria-label', 'Repaint in ' + colorName('#' + hex)); b.title = colorName('#' + hex);
@@ -276,30 +329,32 @@ function fillCard(work, at, picture) {
 const GAP = 46; // between the frame and its label, in pixels: the drawn cord spans it
 function lookAt(picture) {
   halt();
-  const { out } = WALLS[picture.slot.wall], { w, h, y, work } = picture.hung, at = picture.holder.getWorldPosition(new THREE.Vector3()), card = $('card');
-  const narrow = innerWidth <= 860 && innerHeight > innerWidth;
-  if (viewing !== picture) { fillCard(work, at, picture); card.classList.remove('hung'); }
-  viewing = picture;
+  const at = picture.holder.getWorldPosition(new THREE.Vector3()), { work } = picture.hung, card = $('card');
+  if (viewing !== picture || card.dataset.work !== String(work.id)) { fillCard(work, at, picture); card.dataset.work = work.id; card.classList.remove('hung'); viewing = picture; fillStory(work); }
   card.hidden = false;
   document.body.classList.add('looking');
-  // The picture and its label are framed as one group, and the lens shifts to put each in its place
+  hangCard();
+  path = route(eye.x, eye.z, target.x, target.z);
+  panel(false); say('');
+  pixels = null;
+}
+// The picture and its label are framed as one group, and the lens shifts to put each in its place
+function hangCard() {
+  const { out } = WALLS[viewing.slot.wall], { w, h, y } = viewing.hung, at = viewing.holder.getWorldPosition(new THREE.Vector3()), card = $('card');
+  const narrow = innerWidth <= 860 && innerHeight > innerWidth;
   const tan = Math.tan(camera.fov * Math.PI / 360), below = narrow ? 0.5 : 0, room = narrow ? innerWidth : innerWidth - card.offsetWidth - GAP - 40;
   const far = Math.min(HALF * 1.6, Math.max(1.1, h * 1.24 / (2 * tan * (1 - below)), w * (narrow ? 1.2 : 1.06) / (2 * tan * camera.aspect * room / innerWidth)));
   const px = innerHeight / (2 * tan * far), wide = w * px, tall = h * px;
   let side = 0;
   if (narrow) card.style.left = card.style.top = '';
   else {
-    const left = (innerWidth - wide - GAP - card.offsetWidth) / 2, top = Math.min(innerHeight - card.offsetHeight - 16, (innerHeight - Math.max(tall, card.offsetHeight)) / 2);
+    const left = (innerWidth - wide - GAP - card.offsetWidth) / 2, top = Math.max(8, Math.min(innerHeight - card.offsetHeight - 16, (innerHeight - Math.max(tall, card.offsetHeight)) / 2));
     side = 1 - (2 * left + wide) / innerWidth;
-    card.style.left = left + wide + GAP + 'px'; card.style.top = Math.max(8, top) + 'px';
+    card.style.left = left + wide + GAP + 'px'; card.style.top = top + 'px';
     // The cord is tied inside the frame's height, however small the picture
-    card.style.setProperty('--tie', Math.max(26, (innerHeight - tall) / 2 + Math.min(40, tall / 2) - Math.max(8, top)) + 'px');
+    card.style.setProperty('--tie', Math.max(26, (innerHeight - tall) / 2 + Math.min(40, tall / 2) - top) + 'px');
   }
-  // Stand square to the picture
   target = { x: at.x - out[0] * far, z: at.z - out[1] * far, y, yaw: Math.atan2(-out[0], -out[1]), pitch: 0, right: side, up: below };
-  path = route(eye.x, eye.z, target.x, target.z);
-  panel(false); say('');
-  pixels = null;
   stir();
 }
 function leave() {
@@ -324,11 +379,10 @@ function sample(uv) {
   return rgbToHex(sum);
 }
 // From picture to picture around the room, in the order they hang
-const round = SLOTS.map((s, i) => i).sort((a, b) => SLOTS[a].wall - SLOTS[b].wall || SLOTS[a].at - SLOTS[b].at);
 function neighbor(step) {
-  const list = rooms.get(key(...here)).pictures, i = round.indexOf(list.indexOf(viewing));
-  const next = list[round[(i + step + round.length) % round.length]];
-  if (next.hung) lookAt(next);
+  const list = rooms.get(key(...here)).pictures.filter((p, i, all) => p.hung || all[i] === viewing);
+  list.sort((a, b) => a.slot.wall - b.slot.wall || a.slot.at - b.slot.at);
+  lookAt(list[(list.indexOf(viewing) + step + list.length) % list.length]);
 }
 function nearest() {
   let best = null, least = Infinity;
@@ -366,6 +420,7 @@ let press = null, hover = null;
 stage.addEventListener('pointerdown', e => {
   if (e.button || press) return;
   sound.wake(); torch(e.clientX, e.clientY);
+  finder.toggle(false); $('query').blur();
   stage.setPointerCapture(e.pointerId);
   halt();
   press = { id: e.pointerId, at: e.timeStamp, vx: 0, vy: 0, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false };
@@ -428,6 +483,7 @@ const WALK = { KeyW: 1, KeyS: 1, KeyA: 1, KeyD: 1, ArrowUp: 1, ArrowDown: 1, Arr
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'Escape') { if (!$('panel').hidden) panel(false); else leave(); return; }
+  if (e.key === '/' && !e.target.matches('input')) { e.preventDefault(); $('query').focus(); return; }
   if (e.target.matches('input') || (e.target.id === 'story' && /^(Arrow(Up|Down)|Page|Home|End)/.test(e.key))) return;
   if (viewing && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { neighbor(e.code === 'ArrowLeft' ? -1 : 1); e.preventDefault(); return; }
   if (WALK[e.code]) { sound.wake(); held.add(e.code); leave(); path = []; target = null; e.preventDefault(); stir(); }

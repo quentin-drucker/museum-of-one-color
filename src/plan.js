@@ -52,7 +52,7 @@ WALLS.forEach((_, wall) => {
 export function hang(works) {
   const queue = [...works].sort((a, b) => b.ratio - a.ratio);
   const order = [...SLOTS.keys()].sort((a, b) => !!SLOTS[b].large - !!SLOTS[a].large);
-  const out = [];
+  const out = Array(SLOTS.length).fill(null);
   order.forEach((slot, i) => {
     const work = queue[i];
     if (!work) return;

@@ -198,8 +198,11 @@ export class Picture {
   }
   get uniforms() { return this.face.material.uniforms; }
   // Hang `item` ({work, w, h, y}) `wait` seconds from now.
+  // Without an item the place is left empty.
   change(item, size, wait = 0) {
+    this.next?.texture?.dispose();
     this.next = { item, wait, size, texture: null };
+    if (!item) return;
     const mine = this.next;
     load(item.work.id, size).then(t => { if (this.next === mine) { mine.texture = t; this.onload?.(); } else t.dispose(); })
       .catch(() => { if (this.next === mine) this.next = null; }); // offline: the old picture stays
@@ -241,7 +244,8 @@ export class Picture {
       this.next.wait -= dt;
       if (this.next.wait <= 0) {
         this.goal = 0;
-        if (this.next.texture && (this.bare <= 0 || !this.hung)) { this.place(); this.goal = 1; }
+        if (!this.next.item && (this.bare <= 0 || !this.hung)) { this.next = this.hung = null; this.holder.visible = false; }
+        else if (this.next.texture && (this.bare <= 0 || !this.hung)) { this.place(); this.goal = 1; }
       }
     }
     if (this.bare !== this.goal) {

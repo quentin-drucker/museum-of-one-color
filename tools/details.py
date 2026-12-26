@@ -1,15 +1,17 @@
-"""Step 3: add what the label beside each picture says (a few minutes at most).
+"""Step 4: write what the site reads: works.json (facts, for the rooms and the search) and texts.json (the longer texts).
 
-Facts and descriptions come from the Art Institute of Chicago. Where it has no text about a work, the label
-introduces the artist from Wikipedia, but only if the article names the artist's birth and death years.
-Failing both, it says how such a piece is made, going by its recorded materials.
-Reads and rewrites public/art/works.json
+A label carries, in this order: the museum's own text, the Wikipedia article about the work, the museum's or
+Wikipedia's text about the artist, or how such a piece is made, going by its recorded materials.
 """
-import hashlib, html, json, pathlib, re, time, urllib.parse, urllib.request
+import html, json, re, textwrap
+from concurrent.futures import ProcessPoolExecutor
+from candidates import title_genres
+from choose import ART, SKIP, oklab
+from net import CACHE, batches, get
+import numpy as np
+from PIL import Image
 
-FILE = pathlib.Path(__file__).parent.parent / "public" / "art" / "works.json"
-CACHE = pathlib.Path(__file__).parent / "cache" / "details"
-CHICAGO, WIKI = "https://api.artic.edu/api/v1/", "https://en.wikipedia.org/w/api.php?"
+CHICAGO, WIKI = "https://api.artic.edu/api/v1/", "https://en.wikipedia.org/w/api.php"
 
 # The first pattern found in a work's technique and materials wins, so the more telling ones come first.
 MADE = [
@@ -50,31 +52,21 @@ MADE = [
 ]
 
 
-def get(url):
-    """One reply, kept in tools/cache so that a rerun does not ask again."""
-    kept = CACHE / (hashlib.sha1(url.encode()).hexdigest() + ".json")
-    if kept.exists():
-        return json.loads(kept.read_text(encoding="utf-8"))
-    for attempt in range(6):
-        try:
-            text = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "art-harvest/1.0"}), timeout=60).read().decode()
-            CACHE.mkdir(parents=True, exist_ok=True)
-            kept.write_text(text, encoding="utf-8")
-            time.sleep(3 if url.startswith(WIKI) else 1)
-            return json.loads(text)
-        except OSError as error:
-            wait = int((getattr(error, "headers", None) or {}).get("Retry-After") or 15 * (attempt + 1))
-            print("waiting", wait, "s:", error, flush=True)
-            time.sleep(wait)
-    raise SystemExit("The server stopped answering. Run this again later.")
-
-
-def chicago(kind, ids, fields):
-    out = {}
-    for i in range(0, len(ids), 100):
-        page = get(f"{CHICAGO}{kind}?limit=100&fields={fields}&ids={','.join(map(str, ids[i:i + 100]))}")
-        out.update({row["id"]: row for row in page["data"]})
-    return out
+def palette(path, k=7):
+    """k-means in OKLab: the colors a picture is really made of, each with its share of the picture."""
+    img = Image.open(path).convert("RGB")
+    img.thumbnail((72, 72))
+    rgb = np.array(img).reshape(-1, 3)
+    lab = oklab(rgb)
+    centers = [lab.mean(0)]
+    for _ in range(k - 1):  # farthest-point start, so small bright areas get a color of their own
+        centers.append(lab[np.min([((lab - c) ** 2).sum(1) for c in centers], 0).argmax()])
+    centers = np.array(centers)
+    for _ in range(12):
+        near = ((lab[:, None] - centers) ** 2).sum(2).argmin(1)
+        centers = np.array([lab[near == j].mean(0) if (near == j).any() else centers[j] for j in range(k)])
+    out = [("%02x%02x%02x" % tuple(int(v) for v in rgb[near == j].mean(0).round()), round(float((near == j).mean()), 3)) for j in range(k) if (near == j).any()]
+    return sorted((p for p in out if p[1] >= 0.01), key=lambda p: -p[1])
 
 
 def plain(text):
@@ -128,51 +120,72 @@ def unspoken(text):
     return text
 
 
-def wikipedia(agents):
-    """Artist id -> (text, address), for the artists whose dates agree."""
-    known = {a["title"]: a for a in agents.values() if a.get("birth_date") and a.get("death_date")}
-    names, found = list(known), {}
-    for i in range(0, len(names), 20):
-        ask = {"action": "query", "format": "json", "prop": "extracts|info", "inprop": "url", "exintro": 1, "explaintext": 1, "exlimit": 20,
-               "redirects": 1, "titles": "|".join(names[i:i + 20])}
-        reply = get(WIKI + urllib.parse.urlencode(ask))["query"]
-        moved = {m["from"]: m["to"] for k in ("normalized", "redirects") for m in reply.get(k, [])}
-        pages = {p["title"]: p for p in reply["pages"].values()}
-        for name in names[i:i + 20]:
-            title = name
-            while title in moved and moved[title] != title:
-                title = moved[title]
-            text = pages.get(title, {}).get("extract") or ""
-            agent = known[name]
-            if str(agent["birth_date"]) in text[:600] and str(agent["death_date"]) in text[:600]:
-                found[agent["id"]] = (shorten(plain(unspoken(text).replace("\n", "\n\n")), 520), pages[title]["fullurl"])
+def wikipedia(titles, limit):
+    """Article title -> (first sentences, address)."""
+    found = {}
+    for group in batches(sorted(titles), 20):
+        reply = get(WIKI, 0, action="query", format="json", prop="extracts|info", inprop="url", exintro=1, explaintext=1, exlimit=20, titles="|".join(group))["query"]
+        for p in reply["pages"].values():
+            text = shorten(plain(unspoken(p.get("extract") or "").replace("\n", "\n\n")), limit)
+            if len(text) > 60:
+                found[p["title"]] = (text, p["fullurl"])
     return found
 
 
+def chicago(ids):
+    out = {}
+    for group in batches(ids, 100):
+        page = get(CHICAGO + "artworks", limit=100, ids=",".join(map(str, group)), fields="id,artist_id,artist_display,date_display,medium_display,description,short_description,place_of_origin,dimensions,dimensions_detail,artwork_type_title,classification_title,style_title,date_start,date_end")
+        out.update({r["id"]: r for r in page["data"]})
+    return out
+
+
+CHICAGO_KIND = {"Textile": "Tapestry and textile", "Print": "Print", "Photograph": "Photograph", "Drawing and Watercolor": "Drawing"}
+
+
+def from_chicago(w, r):
+    by, life = maker(r["artist_display"], w["artist"])
+    medium = (r["medium_display"] or "").split("\n")[0]; kind = CHICAGO_KIND.get(r["artwork_type_title"])
+    if kind == "Drawing" and re.match(r"(?i)[^,;]*(watercolor|gouache)", medium): kind = "Watercolor"
+    if not kind: kind = "Oil painting" if re.search(r"(?i)\boil\b", medium) else "Tempera" if "empera" in medium else "Watercolor" if "atercolor" in medium else "Ink painting" if re.search(r"(?i)\bink\b", medium) else "Painting"
+    style = r["style_title"] or ""
+    size = [max(d["width"] or 0, d["height"] or 0) for d in r["dimensions_detail"] or [] if d.get("width") and d.get("height")]
+    return {**w, "by": by, "life": life, "date": r["date_display"] or "", "years": [r["date_start"], r["date_end"]], "medium": medium, "kind": kind, "genres": title_genres(w["title"]),
+            "styles": [style] if style and style[0].isupper() and "culture" not in style and "entury" not in style else [], "museum": "Art Institute of Chicago", "city": "Chicago, Illinois, United States", "place": r["place_of_origin"] or "",
+            "size": (r["dimensions"] or "").split(";")[0].split("\n")[0].strip(), "cm": size[0] if size else 40, "text": r["description"] or r["short_description"] or "", "url": f"https://www.artic.edu/artworks/{w['id']}"}
+
+
+def inches(sizes):
+    h, w = sizes
+    return f"{h:g} × {w:g} cm ({h / 2.54:.1f} × {w / 2.54:.1f} in.)" if h and w else ""
+
+
 if __name__ == "__main__":
-    works = json.loads(FILE.read_text(encoding="utf-8"))
-    rows = chicago("artworks", [w["id"] for w in works], "id,artist_id,artist_display,description,short_description,place_of_origin,dimensions,artwork_type_title,classification_title,style_title,date_start,date_end")
-    agents = chicago("agents", sorted({r["artist_id"] for r in rows.values() if r["artist_id"]}), "id,title,description,birth_date,death_date")
-    wiki = wikipedia(agents)
-    count = {"work": 0, "artist": 0, "wiki": 0, "made": 0, "none": 0}
-    for w in works:
-        r = rows[w["id"]]
-        w["by"], w["life"] = maker(r["artist_display"], w["artist"])
-        w["place"] = r["place_of_origin"] or ""
-        w["size"] = (r["dimensions"] or "").split(";")[0].split("\n")[0].strip()
-        w["kind"], w["technique"], w["style"] = r["artwork_type_title"], r["classification_title"] or "", r["style_title"] or ""
-        w["years"] = [r["date_start"], r["date_end"]]
-        for old in ("about", "source", "link"):
-            w.pop(old, None)
-        own, artist = plain(r["description"] or r["short_description"]), plain(agents.get(r["artist_id"], {}).get("description"))
-        materials = " ".join(("textile" if w["kind"] == "Textile" else "", w["technique"], w["medium"])).lower().strip()
+    works = [w for w in json.loads((CACHE / "chosen.json").read_text(encoding="utf-8")) if str(w["id"]) not in SKIP and (ART / "l" / f"{w['id']}.webp").exists() and (ART / "t" / f"{w['id']}.webp").exists()]
+    rows = chicago([w["id"] for w in works if "lqip" in w])
+    works = [from_chicago(w, rows[w["id"]]) if "lqip" in w else {**w, "size": inches(w["sizes"])} for w in works]
+    about = wikipedia({w["page"] for w in works if w.get("page") and not w["text"]}, 700)
+    artists = wikipedia({w["artistPage"] for w in works if w["artistPage"]}, 520)
+    facts, texts, count = [], {}, {}
+    with ProcessPoolExecutor(6) as pool:
+        colors = dict(zip([w["id"] for w in works], pool.map(palette, [ART / "t" / f"{w['id']}.webp" for w in works], chunksize=50)))
+    for w in sorted(works, key=lambda w: (-w["fame"], -w["known"])):
+        own = plain(w["text"]); materials = f"{'textile' if 'textile' in w['kind'] else ''} {w['medium']} {w['kind']}".lower().strip()
         made = next((text for pattern, text in MADE if re.search(pattern, materials)), None)
-        source = "work" if own else "artist" if artist else "wiki" if r["artist_id"] in wiki else "made" if made else "none"
-        count[source] += 1
-        if source != "none":
-            w["source"] = source
-            w["about"], link = wiki[r["artist_id"]] if source == "wiki" else (made if source == "made" else shorten(own or artist), "")
-            if link:
-                w["link"] = link
-    FILE.write_text(json.dumps(works, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(count)
+        if own: text = {"about": shorten(own), "source": "work"}
+        elif w.get("page") in about: text = dict(zip(("about", "link"), about[w["page"]]), source="work")
+        elif w["artistPage"] in artists: text = dict(zip(("about", "link"), artists[w["artistPage"]]), source="wiki")
+        else: text = {"about": made, "source": "made"} if made else {}
+        source = text.get("source", "none") + (" (Wikipedia)" if "link" in text else ""); count[source] = count.get(source, 0) + 1
+        if w.get("credit"): text["photo"] = w["credit"]
+        if text: texts[w["id"]] = text
+        with Image.open(ART / "l" / f"{w['id']}.webp") as img: ratio = round(img.width / img.height, 3)
+        facts.append({"id": w["id"], "title": w["title"], "artist": w["artist"], "by": w["by"], "life": w["life"], "date": w["date"], "years": w["years"] if None not in w["years"] else [None, None], "place": w["place"],
+                      "medium": textwrap.shorten(w["medium"], 130, placeholder="..."), "size": w["size"], "kind": w["kind"], "genres": w["genres"], "styles": w["styles"], "museum": w["museum"], "city": w["city"], "url": w["url"],
+                      "fame": w["fame"], "ratio": ratio, "cm": round(min(w["cm"], 900)), "colors": colors[w["id"]]})
+    for name, data in (("works", facts), ("texts", texts)):
+        (ART / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    keep = {str(w["id"]) for w in facts}
+    for old in [*(ART / "l").glob("*.webp"), *(ART / "t").glob("*.webp")]:
+        if old.stem not in keep: old.unlink()  # not chosen any more; git keeps the earlier collection
+    print(len(facts), "works;", count)
