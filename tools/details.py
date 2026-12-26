@@ -155,6 +155,18 @@ def from_chicago(w, r):
             "size": (r["dimensions"] or "").split(";")[0].split("\n")[0].strip(), "cm": size[0] if size else 40, "text": r["description"] or r["short_description"] or "", "url": f"https://www.artic.edu/artworks/{w['id']}"}
 
 
+# One artist, one name, however each museum writes it. Cultures are not artists.
+SAME = {"Michelangelo Buonarroti": "Michelangelo", "Rembrandt van Rijn": "Rembrandt", "Francisco de Goya": "Francisco Goya", "Pieter Bruegel": "Pieter Bruegel the Elder", "Jean Honoré Fragonard": "Jean-Honoré Fragonard", "Paul Cezanne": "Paul Cézanne",
+        "Jean Antoine Watteau": "Jean-Antoine Watteau", "Jean-Etienne Liotard": "Jean-Étienne Liotard", "Sir Joshua Reynolds": "Joshua Reynolds", "Sir Thomas Lawrence": "Thomas Lawrence", "Jean Baptiste Camille Corot": "Jean-Baptiste Camille Corot",
+        "Perugino": "Pietro Perugino", "Jean Siméon Chardin": "Jean-Baptiste-Siméon Chardin", "Joseph Mallord William Turner": "J. M. W. Turner", "Vasily Kandinsky": "Wassily Kandinsky", "Édouard Jean Vuillard": "Édouard Vuillard", "George Wesley Bellows": "George Bellows",
+        "Fra Bartolommeo": "Fra Bartolomeo", "Spanish": "Unknown artist", "Islamic": "Unknown artist", "Chimú": "Unknown artist", "Teotihuacan": "Unknown artist"}
+
+
+def one_name(w):
+    name = SAME.get(w["artist"], w["artist"])
+    return {**w, "artist": name, "by": name if w["by"] == w["artist"] and name != "Unknown artist" else w["by"]}
+
+
 def inches(sizes):
     h, w = sizes
     return f"{h:g} × {w:g} cm ({h / 2.54:.1f} × {w / 2.54:.1f} in.)" if h and w else ""
@@ -164,6 +176,7 @@ if __name__ == "__main__":
     works = [w for w in json.loads((CACHE / "chosen.json").read_text(encoding="utf-8")) if str(w["id"]) not in SKIP and (ART / "l" / f"{w['id']}.webp").exists() and (ART / "t" / f"{w['id']}.webp").exists()]
     rows = chicago([w["id"] for w in works if "lqip" in w])
     works = [from_chicago(w, rows[w["id"]]) if "lqip" in w else {**w, "size": inches(w["sizes"])} for w in works]
+    works = [one_name(w) for w in works]
     about = wikipedia({w["page"] for w in works if w.get("page") and not w["text"]}, 700)
     artists = wikipedia({w["artistPage"] for w in works if w["artistPage"]}, 520)
     facts, texts, count = [], {}, {}

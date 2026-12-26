@@ -97,8 +97,10 @@ export function suggest(index, text, n = 9) {
     for (let i = 0; i < typed.length; i++) { const f = fit(typed[i], heard[i], e); if (f === null) { cost = null; break; } cost += f; }
     if (cost === null) continue;
     cost += Math.max(0, e.words.length - typed.length) * 0.03 + (e.work ? 0.35 : 0);
-    out.push({ pick: e.pick, work: e.work, cost: cost / typed.length ** 0.5 - e.weight });
+    out.push({ pick: e.pick, work: e.work, cost: cost / typed.length ** 0.5 - e.weight, exact: typed.every(t => e.words.some(w => w.startsWith(t))) });
   }
+  // Something spelled just as typed comes before guesses at a misspelling
+  if (out.some(o => o.exact)) for (const o of out) if (!o.exact) o.cost += 1.2;
   out.sort((a, b) => a.cost - b.cost);
   const list = out.filter(o => o.cost < (out[0]?.cost ?? 0) + 0.9).slice(0, n);
   if (when && !list.some(o => o.pick && samePick(o.pick, when)) && sift(index.works, [when]).length) list.unshift({ pick: when });
